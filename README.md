@@ -4,6 +4,8 @@
 
 # VibeOS
 
+**项目状态 · 未完成（2026-11-26）**。公开里程碑声明已关闭。固定提交 75 个服务测试、构建通过；真实浏览器 4/6，App Shop 安装入口及设置标题断言失败 重新验收从缺少应用到发布恢复的用户流程，并对齐设置测试
+
 ### A browser-hosted operating system that grows on demand
 
 **VibeOS runs a desktop in a browser tab and writes the software it is missing: open an app, a page, or a child window of an app that does not exist yet, and a scoped Codex worker generates it — validated, published into `world/`, and resumed where your original action left off.**
