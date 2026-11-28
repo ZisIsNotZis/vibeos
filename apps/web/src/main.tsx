@@ -97,6 +97,7 @@ function App() {
   const [refreshVersion, setRefreshVersion] = useState(0);
   const [search, setSearch] = useState("");
   const [launcher, setLauncher] = useState(false);
+  const [shopQuery, setShopQuery] = useState("");
   const [commandPalette, setCommandPalette] = useState<{
     open: boolean;
     appId?: string;
@@ -496,7 +497,7 @@ function App() {
   }, [socket, queued]);
   const runtimeApps = snapshot.apps.filter((app) => app.installed);
   const visibleApps = runtimeApps.filter((app) =>
-    app.name.toLowerCase().includes(search.toLowerCase()),
+    app.name.toLowerCase().includes(search.trim().toLowerCase()),
   );
   const dispatch = (intent: RuntimeIntent) => {
     if (socket?.readyState === WebSocket.OPEN)
@@ -649,6 +650,8 @@ function App() {
         )}
         {snapshot.windows.map((window) => (
           <Window
+            shopQuery={shopQuery}
+            onShopQueryChange={setShopQuery}
             key={`${window.id}:${refreshVersion}`}
             window={window}
             refreshVersion={refreshVersion}
@@ -717,6 +720,7 @@ function App() {
               <Search size={20} />
               <input
                 autoFocus
+                aria-label="Search launcher apps"
                 placeholder="Search apps"
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
@@ -768,9 +772,18 @@ function App() {
                 );
               })}
             </div>
-            {visibleApps.length === 0 && search && (
+            {connected && visibleApps.length === 0 && search.trim() && (
               <div className="empty-search">
-                No app installed yet for “{search}”.
+                <p>No installed app matches “{search.trim()}”.</p>
+                <button
+                  className="app-path-action"
+                  onClick={() => {
+                    setShopQuery(search.trim());
+                    dispatch({ type: "open_app", appId: "shop" });
+                  }}
+                >
+                  Search in App Shop
+                </button>
               </div>
             )}
           </div>
@@ -1035,6 +1048,8 @@ function Window({
   onClose,
   onAction,
   snapshot,
+  shopQuery,
+  onShopQueryChange,
 }: {
   window: WindowModel;
   refreshVersion: number;
@@ -1042,6 +1057,8 @@ function Window({
   onClose: () => void;
   onAction: (intent: RuntimeIntent) => void;
   snapshot: RuntimeSnapshot;
+  shopQuery: string;
+  onShopQueryChange: (query: string) => void;
 }) {
   const surface = snapshot.surfaces.find(
     (item) =>
@@ -1168,6 +1185,7 @@ function Window({
   };
   return (
     <article
+      aria-label={window.title}
       data-window-id={window.id}
       className={`window ${window.state === "maximized" ? "maximized" : ""} ${window.state === "minimized" ? "window-minimized" : ""} ${closing ? "window-closing" : ""} ${window.focused ? "focused" : ""}`}
       style={{
@@ -1234,7 +1252,12 @@ function Window({
         ) : window.appId === "settings" ? (
           <SettingsView snapshot={snapshot} onAction={onAction} />
         ) : window.appId === "shop" ? (
-          <ShopView onAction={onAction} apps={snapshot.apps} />
+          <ShopView
+            onAction={onAction}
+            snapshot={snapshot}
+            query={shopQuery}
+            onQueryChange={onShopQueryChange}
+          />
         ) : surface ? (
           <SurfaceView
             surface={surface}
@@ -1361,12 +1384,14 @@ function SettingsView({
         </div>
         <button
           className={tab === "generation" ? "active" : ""}
+          aria-pressed={tab === "generation"}
           onClick={() => setTab("generation")}
         >
           Generation
         </button>
         <button
           className={tab === "appearance" ? "active" : ""}
+          aria-pressed={tab === "appearance"}
           onClick={() => setTab("appearance")}
         >
           Appearance
@@ -1437,6 +1462,7 @@ function SettingsView({
             <h3>Effort level</h3>
             <input
               aria-label="Effort level"
+              aria-valuetext={snapshot.settings.effort}
               type="range"
               min="0"
               max="3"
@@ -1603,18 +1629,21 @@ function SettingsView({
             <div className="setting-options">
               <button
                 className={appearance.mode === "dark" ? "selected" : ""}
+                aria-pressed={appearance.mode === "dark"}
                 onClick={() => updateAppearance("mode", "dark")}
               >
                 Dark
               </button>
               <button
                 className={appearance.mode === "light" ? "selected" : ""}
+                aria-pressed={appearance.mode === "light"}
                 onClick={() => updateAppearance("mode", "light")}
               >
                 Light
               </button>
               <button
                 className={appearance.mode === "desert" ? "selected" : ""}
+                aria-pressed={appearance.mode === "desert"}
                 onClick={() => updateAppearance("mode", "desert")}
               >
                 Desert
@@ -1859,15 +1888,29 @@ function FilesView({ onAction }: { onAction: (intent: Intent) => void }) {
 }
 function ShopView({
   onAction,
-  apps,
+  snapshot,
+  query,
+  onQueryChange,
 }: {
   onAction: (intent: RuntimeIntent) => void;
-  apps: RuntimeSnapshot["apps"];
+  snapshot: RuntimeSnapshot;
+  query: string;
+  onQueryChange: (query: string) => void;
 }) {
-  const [query, setQuery] = useState("");
-  const installed = apps.filter(
-    (app) =>
-      app.id !== "shop" && app.name.toLowerCase().includes(query.toLowerCase()),
+  const name = query.trim();
+  const normalizedName = name.toLowerCase();
+  const id = `app-${normalizedName.replace(/\W+/g, "-")}`;
+  const installed = snapshot.apps.filter((app) => app.installed && app.id !== "shop");
+  const matches = installed.filter(
+    (app) => app.id === id || app.name.toLowerCase().includes(normalizedName),
+  );
+  const installingIds = new Set(snapshot.operations.flatMap((operation) =>
+    operation.state === "pending" && operation.intent.type === "install_app"
+      ? [operation.intent.app.id]
+      : [],
+  ));
+  const canInstall = !!name && !installingIds.has(id) && !installed.some(
+    (app) => app.id === id || app.name.toLowerCase() === normalizedName,
   );
   return (
     <div className="shop-view">
@@ -1875,42 +1918,45 @@ function ShopView({
         <Store size={28} />
         <div>
           <h2>App Shop</h2>
-          <p>Find or create an application.</p>
+          <p>Search installed apps, or enter a name to install a new one.</p>
         </div>
       </header>
-      <div className="shop-search">
+      <form className="shop-search" onSubmit={(event) => {
+        event.preventDefault();
+        if (canInstall) onAction({
+          type: "install_app",
+          app: { id, name, description: `Imagine and explore ${name}`, icon: "sparkles" },
+        });
+      }}>
         <input
           className="shop-input"
           aria-label="Search apps"
           value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          placeholder="Search apps"
+          onChange={(event) => onQueryChange(event.target.value)}
+          placeholder="Search or name an app"
+          required
         />
-        <button
-          onClick={() =>
-            query.trim() &&
-            onAction({
-              type: "install_app",
-              app: {
-                id: `app-${query.toLowerCase().replace(/\W+/g, "-")}`,
-                name: query.trim(),
-                description: `Imagine and explore ${query}`,
-                icon: "sparkles",
-              },
-            })
-          }
-        >
-          Install
-        </button>
-      </div>
+        <button className="app-path-action" disabled={!canInstall}>Install</button>
+      </form>
       <section className="shop-results" aria-label="Installed apps">
-        {installed.map((app) => (
-          <p key={app.id}>
-            <strong>{app.name}</strong>
-            <span>{app.status}</span>
-          </p>
-        ))}
-        {installed.length === 0 && (
+        {matches.map((app) => {
+          const installing = installingIds.has(app.id);
+          return (
+            <p key={app.id}>
+              <strong>{app.name}</strong>
+              <span>{installing ? "Installing…" : app.status === "placeholder" ? "Installed · set up on first open" : "Ready"}</span>
+              <button
+                className="app-path-action"
+                aria-label={`Open ${app.name}`}
+                disabled={installing}
+                onClick={() => onAction({ type: "open_app", appId: app.id })}
+              >
+                Open
+              </button>
+            </p>
+          );
+        })}
+        {matches.length === 0 && (
           <p className="shop-empty">No matching installed apps.</p>
         )}
       </section>
@@ -1928,6 +1974,19 @@ function SurfaceView({
 }) {
   const [values, setValues] = useState<Record<string, string>>({});
   const channel = useMemo(() => crypto.randomUUID(), [surface.id]);
+  if (surface.status === "failed")
+    return (
+      <div className="browser-empty">
+        <h2>Could not open {surface.title}</h2>
+        <p>This page did not finish setting up.</p>
+        <button
+          className="app-path-action"
+          onClick={() => onAction({ type: "open_surface", appId: surface.appId, route: surface.route })}
+        >
+          Try again
+        </button>
+      </div>
+    );
   if (surface.status !== "ready")
     return (
       <div className="browser-empty">

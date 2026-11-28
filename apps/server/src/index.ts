@@ -40,4 +40,7 @@ const http = createServer((request, response) => { if (request.headers.upgrade?.
 const server = new WebSocketServer({ server: http });
 server.on('error', error => log('server', 'websocket server error', String(error)));
 server.on('connection', socket => { clients.add(socket); log('web', 'client connected'); socket.send(JSON.stringify({ type: 'snapshot', snapshot: runtime.snapshot() })); socket.on('message', async data => { try { const intent = JSON.parse(data.toString()) as RuntimeIntent; if (intent.type === 'bridge_request') bridgeRequesters.set(intent.requestId, socket); log('web', 'intent', intent); await runtime.dispatch(intent); } catch (cause) { log('runtime', 'request failed', String(cause)); socket.send(JSON.stringify({ type: 'notification', message: 'The operation could not be completed.' })); } }); socket.on('close', () => { clients.delete(socket); for (const [id, client] of bridgeRequesters) if (client === socket) bridgeRequesters.delete(id); log('web', 'client disconnected'); }); });
-http.listen(port, () => log('server', `VibeOS server listening on ws://localhost:${port}`));
+const host = process.env.VIBEOS_HOST;
+const reportListening = () => log('server', `VibeOS server listening on ws://${host ?? 'localhost'}:${port}`);
+if (host) http.listen(port, host, reportListening);
+else http.listen(port, reportListening);

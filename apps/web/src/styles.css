@@ -27,3 +27,11 @@ body{font-size:var(--text-body);line-height:var(--line-normal)}
 .task-bubble strong,.welcome button,.browser-empty button,.settings button,.file-heading button,.editor-toolbar button,.agent-question input,.agent-question textarea,.agent-question footer button,.searchbox input,.app-tile,.surface-field input,.address,.shop-input,.assistant textarea,.shop-search button,.settings-sidebar button,.setting-options button,.clear-background,.settings-panel select,.file-picker,.context-menu button,.ime-indicator,.ime-candidates{font-family:var(--font-ui)}
 .task-bubble .task-kind,.task-bubble pre,.welcome button span,.command-palette footer,.calc-display,.calc-keys button,.ime-preedit,.ime-candidates kbd{font-family:var(--font-mono)}
 .task-bubble pre{font-size:var(--text-caption)}.command-palette footer,.welcome button span,.ime-candidates kbd{font-size:var(--text-caption)}.calc-display{font-size:calc(var(--text-display) * 1.06)}.calc-keys button{font-size:var(--text-title)}
+
+/* Actions that move from discovery to a working app. */
+.empty-search p{margin:0 0 12px;overflow-wrap:anywhere}
+.app-path-action{font:inherit;color:var(--on-accent,#fff);background:var(--accent);border:0;border-radius:8px;padding:8px 12px;cursor:pointer;flex-shrink:0}
+.app-path-action:focus-visible{outline:2px solid var(--text);outline-offset:2px}
+.app-path-action:disabled{opacity:.5;cursor:default}
+.shop-results strong{margin-right:auto;min-width:0;overflow-wrap:anywhere}
+.shop-results span{text-align:right}
