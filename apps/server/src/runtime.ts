@@ -63,7 +63,7 @@ function numericSuffix(id: string | undefined) { const match = id?.match(/-(\d+)
 export class OperatingSystemRuntime {
   private state: RuntimeSnapshot; private sequence = 0; private readonly inflight = new Map<string, Promise<void>>();
   private readonly pendingQuestions = new Map<string, { appId: string; title: string }>();
-  constructor(private readonly agent: AgentAdapter, private readonly port: RuntimePort, private readonly store?: WorldStore) { const loaded = store?.load(); const duplicate = (id: string) => /^app-tetris-\d+$/.test(id); const loadedApps = loaded?.apps?.filter(app => !duplicate(app.id)); const apps = loadedApps?.length ? loadedApps.map(app => { const worldApp = seedApps.find(candidate => candidate.id === app.id); return worldApp?.icon?.endsWith('.svg') ? { ...app, icon: worldApp.icon, name: worldApp.name } : app; }) : seedApps; const cached = [...seedSurfaces, ...loadWorld(worldRoot).surfaces]; const surfaceMap = new Map(cached.map(surface => [`${surface.appId}:${surface.route}`, surface])); for (const surface of loaded?.surfaces?.filter(surface => !duplicate(surface.appId)) ?? []) { const key = `${surface.appId}:${surface.route}`; if (!surfaceMap.has(key)) surfaceMap.set(key, surface); } const surfaces = [...surfaceMap.values()]; const operations = (loaded?.operations ?? []).map(operation => operation.state === 'pending' ? { ...operation, state: 'cancelled' as const, message: 'Interrupted when VibeOS stopped.' } : operation).slice(-operationHistoryLimit); this.state = loaded ? { ...loaded, apps, windows: loaded.windows?.filter(window => !duplicate(window.appId)) ?? [], operations, surfaces, settings: normalizeSettings(loaded.settings) } : { windows: [], operations: [], notifications: [], apps: seedApps, surfaces: cached, settings: structuredClone(defaultSettings) }; this.sequence = Math.max(0, ...this.state.operations.map(operation => numericSuffix(operation.id)), ...this.state.windows.map(window => numericSuffix(window.id)), ...this.state.surfaces.map(surface => numericSuffix(surface.id))); this.persist(); }
+  constructor(private readonly agent: AgentAdapter, private readonly port: RuntimePort, private readonly store?: WorldStore) { const loaded = store?.load(); const duplicate = (id: string) => /^app-tetris-\d+$/.test(id); const loadedApps = loaded?.apps?.filter(app => !duplicate(app.id)); const apps = loadedApps?.length ? loadedApps.map(app => { const worldApp = seedApps.find(candidate => candidate.id === app.id); return worldApp?.icon?.endsWith('.svg') ? { ...app, icon: worldApp.icon, name: worldApp.name } : app; }) : seedApps; const cached = [...seedSurfaces, ...loadWorld(worldRoot).surfaces]; const surfaceMap = new Map(cached.map(surface => [`${surface.appId}:${surface.route}`, surface])); for (const surface of loaded?.surfaces?.filter(surface => !duplicate(surface.appId)) ?? []) { const key = `${surface.appId}:${surface.route}`; if (!surfaceMap.has(key)) surfaceMap.set(key, surface.status === 'generating' ? { ...surface, status: 'failed' } : surface); } const surfaces = [...surfaceMap.values()]; const operations = (loaded?.operations ?? []).map(operation => operation.state === 'pending' ? { ...operation, state: 'cancelled' as const, message: 'Interrupted when VibeOS stopped.' } : operation).slice(-operationHistoryLimit); this.state = loaded ? { ...loaded, apps, windows: loaded.windows?.filter(window => !duplicate(window.appId)) ?? [], operations, surfaces, settings: normalizeSettings(loaded.settings) } : { windows: [], operations: [], notifications: [], apps: seedApps, surfaces: cached, settings: structuredClone(defaultSettings) }; this.sequence = Math.max(0, ...this.state.operations.map(operation => numericSuffix(operation.id)), ...this.state.windows.map(window => numericSuffix(window.id)), ...this.state.surfaces.map(surface => numericSuffix(surface.id))); this.persist(); }
   snapshot() { return structuredClone(this.state); }
   async dispatch(intent: RuntimeIntent): Promise<Operation> {
     if (isTransientWindowIntent(intent)) return this.dispatchTransient(intent);
@@ -123,7 +123,45 @@ export class OperatingSystemRuntime {
     this.emit({ type: 'snapshot', snapshot: this.snapshot() });
   }
   private async ensureSurface(appId: string, route: string, windowId?: string, input?: unknown) { const key = `${appId}:${route}`; const current = this.state.surfaces.find(surface => surface.appId === appId && surface.route === route); if (current?.status === 'ready') { if (windowId) this.updateWindowRoute(windowId, route); this.trace(`surface:${appId}:${route}`, 'cache hit'); return; } const existing = this.inflight.get(key); if (existing) { if (windowId) this.updateWindowRoute(windowId, route); await existing; return; } const work = this.generateSurface(appId, route, windowId, input); this.inflight.set(key, work); try { await work; } finally { this.inflight.delete(key); } }
-  private async generateSurface(appId: string, route: string, windowId?: string, input?: unknown) { const current = this.state.surfaces.find(surface => surface.appId === appId && surface.route === route); if (current?.status === 'ready') return; const surface: Surface = current ?? { id: `surface-${++this.sequence}`, appId, route, title: this.state.apps.find(app => app.id === appId)?.name ?? appId, status: 'generating', content: { heading: 'Loading', body: 'Please wait.', controls: [] } }; if (!current) this.state.surfaces.push(surface); if (windowId) this.updateWindowRoute(windowId, route); this.trace(`surface:${appId}:${route}`, 'generation requested'); this.emit({ type: 'surface', surface }); const result = await this.agent.fulfill({ operationId: `surface-${surface.id}`, capability: `surface:${appId}:${route}`, intent: { type: 'open_surface', appId, route }, input: { appId, route, original: input }, target: join(worldRoot, 'apps', appId), context: { ...this.generationContext(appId, route), settings: this.state.settings } }); if (!result.ok) throw new Error(result.message); const refreshed = loadWorld(worldRoot); const generated = refreshed.surfaces.find(item => item.appId === appId && item.route === route); if (!generated && existsSync(join(worldRoot, 'apps', appId, 'node.json'))) throw new Error(`Generated surface artifact was not found for ${appId} ${route}.`); const generatedApp = refreshed.apps.find(app => app.id === appId); const app = this.state.apps.find(item => item.id === appId); if (app && generatedApp?.icon) app.icon = generatedApp.icon; if (app && generated) app.status = 'available'; surface.status = 'ready'; surface.content = generated?.content ?? surface.content; surface.entry = generated?.entry; this.trace(`surface:${appId}:${route}`, 'ready'); this.emit({ type: 'surface', surface }); this.emit({ type: 'snapshot', snapshot: this.snapshot() }); }
+  private async generateSurface(appId: string, route: string, windowId?: string, input?: unknown) {
+    const current = this.state.surfaces.find(surface => surface.appId === appId && surface.route === route);
+    if (current?.status === 'ready') return;
+    const surface: Surface = current ?? {
+      id: `surface-${++this.sequence}`, appId, route,
+      title: this.state.apps.find(app => app.id === appId)?.name ?? appId,
+      status: 'generating', content: { heading: 'Loading', body: 'Please wait.', controls: [] }
+    };
+    surface.status = 'generating';
+    if (!current) this.state.surfaces.push(surface);
+    if (windowId) this.updateWindowRoute(windowId, route);
+    this.trace(`surface:${appId}:${route}`, 'generation requested');
+    this.emit({ type: 'surface', surface });
+    try {
+      const result = await this.agent.fulfill({
+        operationId: `surface-${surface.id}`, capability: `surface:${appId}:${route}`,
+        intent: { type: 'open_surface', appId, route }, input: { appId, route, original: input },
+        target: join(worldRoot, 'apps', appId), context: { ...this.generationContext(appId, route), settings: this.state.settings }
+      });
+      if (!result.ok) throw new Error(result.message);
+      const refreshed = loadWorld(worldRoot);
+      const generated = refreshed.surfaces.find(item => item.appId === appId && item.route === route);
+      if (!generated && existsSync(join(worldRoot, 'apps', appId, 'node.json'))) throw new Error(`Generated surface artifact was not found for ${appId} ${route}.`);
+      const generatedApp = refreshed.apps.find(app => app.id === appId);
+      const app = this.state.apps.find(item => item.id === appId);
+      if (app && generatedApp?.icon) app.icon = generatedApp.icon;
+      if (app && generated) app.status = 'available';
+      surface.content = generated?.content ?? surface.content;
+      surface.entry = generated?.entry;
+    } catch (cause) {
+      surface.status = 'failed';
+      this.emit({ type: 'surface', surface });
+      throw cause; // Dispatch records and notifies the existing operation error.
+    }
+    surface.status = 'ready';
+    this.trace(`surface:${appId}:${route}`, 'ready');
+    this.emit({ type: 'surface', surface });
+    this.emit({ type: 'snapshot', snapshot: this.snapshot() });
+  }
   private async install(operationId: string, app: AppRecord | import('@vibeos/shared').AppSpec) { log('runtime', 'installing app', app); const existing = this.state.apps.find(item => item.id === app.id); if (existing) { existing.installed = true; existing.status = 'placeholder'; } else { this.state.apps.push({ ...app, status: 'placeholder', installed: true }); } this.emit({ type: 'snapshot', snapshot: this.snapshot() }); const result = await this.agent.fulfill({ operationId, capability: 'app:identity', intent: { type: 'install_app', app }, input: app, target: join(worldRoot, 'apps', app.id), context: { acceptance: ['stable node identity', 'valid app-specific icon.svg', 'placeholder remains launchable'], settings: this.state.settings } }); if (!result.ok) throw new Error(result.message); const appRoot = join(worldRoot, 'apps', app.id); if (!readWorldNode(appRoot)) { mkdirSync(appRoot, { recursive: true }); writeFileSync(join(appRoot, 'node.json'), JSON.stringify({ id: app.id, title: app.name, kind: 'app', status: 'placeholder', icon: app.icon, children: [] }, null, 2) + '\n'); } const generated = loadWorld(worldRoot).apps.find(item => item.id === app.id); const stateApp = this.state.apps.find(item => item.id === app.id); if (generated && stateApp) { stateApp.icon = generated.icon; stateApp.name = generated.name; } this.emit({ type: 'snapshot', snapshot: this.snapshot() }); }
   private uninstall(appId: string) {
     if (new Set(['assistant', 'settings', 'shop', 'browser']).has(appId)) throw new Error('System applications cannot be deleted.');

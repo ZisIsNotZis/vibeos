@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import type { AgentTask, RuntimeEvent } from '@vibeos/shared';
+import type { AgentTask, RuntimeEvent, SurfaceState } from '@vibeos/shared';
 import { OperatingSystemRuntime, type AgentAdapter } from './runtime.js';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -16,6 +16,44 @@ test('recovers interrupted operations instead of exposing them as active after r
   const runtime = new OperatingSystemRuntime(new FakeAgent(), { send() {} }, store);
   assert.equal(runtime.snapshot().operations[0]?.state, 'cancelled');
   assert.match(runtime.snapshot().operations[0]?.message ?? '', /Interrupted/);
+});
+test('keeps a failed surface visible and retries on the same route', async () => {
+  const appId = 'app-surface-retry-test';
+  const store = new MemoryStore();
+  const statuses: SurfaceState[] = [];
+  let attempts = 0;
+  const agent: AgentAdapter = {
+    async fulfill(task) {
+      if (++attempts === 1) return { ok: false, message: 'Could not make the surface.' };
+      return { ok: true, capability: task.capability };
+    }
+  };
+  const port = { send(event: RuntimeEvent) { if (event.type === 'surface') statuses.push(event.surface.status); } };
+  const runtime = new OperatingSystemRuntime(agent, port, store);
+  const original = await runtime.dispatch({ type: 'open_app', appId });
+  assert.equal(original.state, 'failed');
+  assert.equal(original.message, 'Could not make the surface.');
+  assert.deepEqual(statuses, ['generating', 'failed']);
+  const failed = runtime.snapshot().surfaces.find(surface => surface.appId === appId);
+  assert.equal(failed?.status, 'failed');
+
+  // A subsequent page load, even after a server restart, sees the same failure.
+  const restarted = new OperatingSystemRuntime(agent, port, store);
+  assert.equal(restarted.snapshot().surfaces.find(surface => surface.appId === appId)?.status, 'failed');
+  const retry = await restarted.dispatch({ type: 'open_surface', appId, route: '/' });
+  assert.equal(retry.state, 'ready');
+  assert.deepEqual(statuses, ['generating', 'failed', 'generating', 'ready']);
+  const matching = restarted.snapshot().surfaces.filter(surface => surface.appId === appId);
+  assert.equal(matching.length, 1);
+  assert.equal(matching[0]?.id, failed?.id);
+  assert.equal(matching[0]?.status, 'ready');
+});
+test('recovers an interrupted surface as failed when there is no published artifact', () => {
+  const store = new MemoryStore();
+  const appId = 'app-interrupted-surface-test';
+  store.value = { ...store.load(), surfaces: [{ id: 'surface-42', appId, route: '/', title: 'Interrupted', status: 'generating', content: { heading: 'Loading', body: 'Please wait.', controls: [] } }] };
+  const runtime = new OperatingSystemRuntime(new FakeAgent(), { send() {} }, store);
+  assert.equal(runtime.snapshot().surfaces.find(surface => surface.appId === appId)?.status, 'failed');
 });
 test('compacts recovered operation history, keeps window updates transient, and continues IDs after restart', async () => {
   const store = new MemoryStore();
