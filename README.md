@@ -4,11 +4,9 @@
 
 # VibeOS
 
-**项目状态 · 未完成（2026-11-26）**。公开里程碑声明已关闭。固定提交 75 个服务测试、构建通过；真实浏览器 4/6，App Shop 安装入口及设置标题断言失败 重新验收从缺少应用到发布恢复的用户流程，并对齐设置测试
-
 ### A browser-hosted operating system that grows on demand
 
-**VibeOS runs a desktop in a browser tab and writes the software it is missing: open an app, a page, or a child window of an app that does not exist yet, and a scoped Codex worker generates it — validated, published into `world/`, and resumed where your original action left off.**
+VibeOS runs a desktop in a browser tab. Its live generation harness is designed to ask a scoped Codex worker for a missing app, page, or child window, validate and publish the result to `world/`, then resume the original action.
 
 ![VibeOS desktop](docs/screenshots/desktop.png)
 
@@ -16,23 +14,19 @@
 
 ## Quick start
 
-Requirements: Node.js 20+, npm, and a `codex` CLI/provider on `PATH` (override the binary with `CODEX_BIN`) for live generation. Without a provider you can still browse the apps committed under `world/apps/`.
+**Start with the [local browser demo](docs/local-browser-demo.md).** It uses the real desktop and app storage without a model provider or account. The walkthrough takes you from a launcher search with no matches to **Search in App Shop** → **Install** → **Open**, then shows how to save a note, refresh, and reopen it from the launcher. It also checks that Settings retains appearance choices after refresh. The note editor is a scripted fixture, not AI-generated software.
+
+The first-save fix keeps the window still while it fades in, so a click reaches the note even while the window is opening. See [STATUS.md](STATUS.md) for the current verification and earlier evidence.
+
+Use Node.js 22.19+, npm, and local Chromium. After `npm install`, follow the walkthrough for the two local servers and an isolated world, or run the dedicated acceptance suite from the repository root:
 
 ```bash
-npm install
-npm run dev
+npx --no-install playwright test --config apps/web/playwright.local.config.ts
 ```
 
-`npm run dev` starts both workspaces. Open the Vite URL (default `http://localhost:5173`); the runtime listens on `ws://localhost:8787` and answers `/health` with `{"ok":true}`. Click any icon — desktop, launcher, and every app you open come from the world tree.
+The suite needs free ports **35173** and **39187** and a writable `TMPDIR`. Set `VIBEOS_CHROMIUM_PATH` if using a local Chromium binary instead of Playwright's installed browser.
 
-Verify without a provider:
-
-```bash
-npm test                                   # build + unit tests for the server runtime
-npm run e2e --workspace @vibeos/web        # Playwright (Chromium) against a deterministic agent
-```
-
-The e2e run boots the server with `VIBEOS_AGENT_MODE=deterministic`, so no provider is called.
+For regular development, `npm run dev` starts both workspaces (web: `http://localhost:5173`; runtime: `localhost:8787`). Committed apps are available without a provider. Live generation is a separate mode that requires a configured `codex` CLI/provider (`CODEX_BIN` overrides the binary); the local acceptance does not verify it.
 
 ## What it can do now
 
@@ -74,7 +68,7 @@ npm install                 # root workspace install (apps/*, packages/*)
 npm run dev                 # server (tsx watch) + web (vite) together
 npm test                    # server: tsc -b, then node --test on dist/*.test.js
 npm run build               # tsc -b + vite build for every workspace
-npm run e2e --workspace @vibeos/web   # Playwright, Chromium, deterministic agent
+npm run e2e --workspace @vibeos/web   # broader Playwright suite; the local demo uses the config above
 ```
 
 | Variable | Default | Effect |
@@ -111,7 +105,7 @@ Issues and focused pull requests are welcome. Keep core generic, put app-specifi
 - Disposable-repository repair, browser accessibility gates.
 - Migration of the seeded system views.
 
-The project is a closed experimental milestone: it reached its goal and no active development is planned unless its inputs or goals change ([`docs/project-status.md`](docs/project-status.md)). The future, if it is picked up again, is sharper generated 2D/3D software, automated visual and accessibility verification, a real recovery UX, provenance tracking, shareable world trees, collaboration, and explicit device bridges — aspirations today, not shipped behaviour.
+The earlier [experimental milestone closure](docs/project-status.md) is historical, not a current release or acceptance claim. Follow [STATUS.md](STATUS.md) for the local demo's verification status. Better generated 2D/3D software, automated visual and accessibility verification, recovery UX, provenance tracking, shareable world trees, collaboration, and device bridges remain aspirations, not shipped behaviour.
 
 ## License
 

@@ -1,29 +1,28 @@
-# vibeos 状态
+# VibeOS 状态
 
-一句话：一个跑在浏览器里的操作系统运行时，用来承载"还不存在的软件"——桌面窗口、启动器、持久化、通用应用桥接，加上一个按需生成缺失世界节点并在校验后发布、然后恢复用户原操作的惰性生成 harness（`README.md:5`、`docs/project-status.md:5-7`）。
+VibeOS 是一个实验性的本地优先浏览器桌面，不是生产操作系统。当前复验范围是[本地浏览器演示](docs/local-browser-demo.md)：从启动器的空搜索结果进入 App Shop，安装后从结果行打开，编辑并保存笔记，刷新后继续编辑，再从启动器重开；另检查 Settings 外观设置能否在刷新后恢复。确定性笔记由脚本提供，不是模型生成的产物。
 
 ## 当前状态
 
-**已关闭（里程碑，2026-09-29），版本 0.1.0。**
+**本地确定性演示通过主线复验。** 修正代码为 `a981f7a09af3b1922a6d0c478fba2cfa77e11107`。
 
-- 关闭声明：`docs/project-status.md:9-12` —— "Closed as a milestone (2026-09-29)"，实验目标已达成，除非项目输入或目标改变否则不再开发；同一结论见 `README.md:30`。
-- 性质：实验性、本地优先，不是生产操作系统（`docs/project-status.md:25`）。
-- 版本：根 `package.json:5` 为 `0.1.0`，`apps/server`、`apps/web`、`packages/shared` 三个 workspace 同为 `0.1.0`；该版本自初始提交 `ec8a198`（2026-08-19）起未变更，仓库至今没有任何标签（`git tag` 无输出）。`README.md:30` 已按这个现状表述：无已发布的标签，`vMAJOR.MINOR.PATCH` 只作为将来打标签时的命名规则。
-- 仓库最后一次提交 2026-10-19（`659ee89 Show the project screenshot in the README`），是展示性改动，不是功能改动。
-- 边界：本次只读仓内文件，未运行 `npm test` / `npm run build` / `npm run e2e`；仓内记录的测试结果见 `FINDINGS.md` 并对"当前是否仍成立"标注为未知。
+- **发现的问题：** 在干净的 `d7b1dde` 上，Chrome for Testing `157.0.8103.78`、视口 `1280 × 720` 下，从 App Shop 首开新笔记，输入后点击 **Save note**，仍显示 **Unsaved changes.**；预期是 **Note saved.**。
+- **原因与修正：** 窗口打开时会平移和缩放。失败 trace 中，鼠标事件落在桌面壳的 `<iframe>` 元素上，没有到达笔记按钮，因此没有发出保存请求。较早的 Chrome 149 验收能完成提交；在 157 上，点击时机也会影响结果。窗口改为只淡入、位置和尺寸不变；未更改存储、沙箱或测试等待时间。
+- **主线复验：** 构建通过，服务端 **78/78**。以出现问题的 Chrome 157、原视口和原浏览器用例，用三套全新运行数据完整复跑，均为 **4/4**。覆盖安装、首开、保存、刷新后二次保存、关闭重开，以及 Settings 的外观恢复。
+- **独立复验：** 从增量包导入同一代码，在另一份干净检出中离线安装依赖。Chrome for Testing **157.0.8103.78** 和 **149.0.7790.0** 使用新运行目录各通过 **4/4**，保留 trace 和截图。
 
-## 最新进展落在哪个文件
+按[本地浏览器演示](docs/local-browser-demo.md)复跑。交付包旁的 `evidence/README.md` 索引失败和修正后的追踪、截图、运行日志及独立复验；浏览器验收不需要模型服务。
 
-- 状态与边界：`docs/project-status.md`。
-- **主张台账（最重要的一份证据文件）**：`papers/CLAIMS.md` —— 逐条给出状态（Implemented/tested、Observed、Unverified、Explicitly not claimed）、证据文件与边界，末尾一节写死复现边界。
-- 架构与契约：`docs/vibeos-design.md`（核心边界与运行时流程）、`docs/generation-harness-plan.md`（work order 契约与加固待办）。
-- 界面证据：`docs/screenshots/`（`desktop.png`、`launcher.png`、`browser.png`、`settings-appearance.png`、`dota2.png`、`apps/`），`README.md:7` 直接引用。
+## 历史证据
 
-## 下一步
+| 版本 | 已记录的结果 |
+| --- | --- |
+| 2026-09-29 实验里程碑 | [关闭记录](docs/project-status.md)描述当时的实验目标，不代表当前发布或验收。`0.1.0` 是仓库包版本。早期测试与主张的边界见[主张台账](papers/CLAIMS.md)和 [FINDINGS.md](FINDINGS.md)。 |
+| 基线 `cf652952580167a8f84a737b9fc6ac03fdef6040` | App Shop 能安装并注册应用。确定性模式首次打开缺少可加载产物，后台报错但窗口仍显示加载中，刷新后也未恢复。另有两项旧测试分别使用过期的安装按钮文案和不再唯一的 Settings 标题；这两项断言失败不是上述产品故障。 |
+| 冻结候选 `d7b1dde16f7b9933f3f51b0895d2145efa94926e` | 构建通过，服务端 **78/78**，本地 Chromium 专项 **4/4**。独立工作树另行跑通笔记安装、保存、刷新、重开和 Settings 恢复，并确认两本笔记的数据隔离、内置 Tetris 仍可用。 |
 
-仓内没有排期，只写了两类明确的未完成项：
+上一轮 `d7b1dde` 交付的仓外证据索引 索引 `build-and-server.log`、`browser.log`、`baseline-independent.md` 和 `independent/acceptance.log`，以及验收截图。仓内 [docs/screenshots/](docs/screenshots/) 是界面示例，不是本次验收证据。
 
-- 加固待办（原文照搬 `docs/generation-harness-plan.md:15-18`）：OS/容器资源与网络限额、取消/重启恢复 UI、资产来源与许可证处理、可丢弃仓库修复、浏览器无障碍门禁、seed 系统视图迁移；这些"不是当前的安全保证"。
-- 野心清单（`README.md:32-36`、`docs/project-status.md:25-28`）：更好的生成式 2D/3D 软件、视觉与无障碍验证、恢复 UX、来源管理、可分享世界、协作、显式设备桥接——全部标为 aspiration，不是当前承诺。
+## 验收边界
 
-若日后要动这件事，仓内写明的入口与前置条件是：Node.js 20+、npm、以及已配置的 `codex` CLI/provider（`README.md:13`、`README.md:22`）。
+本地演示不验证供应商接入、真实模型的生成质量、产物验证与修复、用时或费用。生产安全与加固仍不在本次验收范围；设计和待办见[生成框架计划](docs/generation-harness-plan.md)。

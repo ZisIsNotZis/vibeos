@@ -6,7 +6,7 @@
 
 ### 一个跑在浏览器里、按需生长的操作系统
 
-**VibeOS 在一个浏览器标签页里运行一整套桌面，并且会自己把缺失的软件写出来：打开一个还不存在的应用、页面或子窗口，一个受限的 Codex 工作器就会把它生成出来——经过校验、发布到 `world/`，然后从你原来的那一步操作继续。**
+VibeOS 在一个浏览器标签页里运行桌面。打开缺失的应用、页面或子窗口时，实时生成框架可委托受限的 Codex 工作器生成内容，校验后发布到 `world/`，再继续原来的操作。
 
 ![VibeOS 桌面](docs/screenshots/desktop.png)
 
@@ -14,23 +14,19 @@
 
 ## 快速开始
 
-前置条件：Node.js 20+、npm，以及一个在 `PATH` 上的 `codex` CLI/提供方（可用 `CODEX_BIN` 指定其它可执行文件），用于实时生成。没有提供方也能浏览已经提交在 `world/apps/` 下的应用。
+**先试试[本地浏览器演示](docs/local-browser-demo.md)。** 不用模型服务或账号，操作的是真实桌面，笔记也会写入应用存储。在启动器里搜索尚未安装的应用，依次点击 **Search in App Shop**、**Install** 和 **Open**，然后保存笔记、刷新浏览器，再从启动器重开。演示也会检查外观设置能否在刷新后恢复。笔记编辑器是脚本提供的演示应用，不是模型生成的产物。
+
+现在窗口打开时只淡入、不移动，刚打开的笔记也能接到保存点击。当前复验和旧版本的记录见 [STATUS.md](STATUS.md)。
+
+准备 Node.js 22.19+、npm 和本机 Chromium。运行 `npm install` 后，可按演示指南启动两个本地服务（使用独立的世界目录），也可在仓库根目录运行专项验收：
 
 ```bash
-npm install
-npm run dev
+npx --no-install playwright test --config apps/web/playwright.local.config.ts
 ```
 
-`npm run dev` 会同时启动两个 workspace。打开 Vite 输出的地址（默认 `http://localhost:5173`）；运行时监听 `ws://localhost:8787`，`/health` 返回 `{"ok":true}`。点任意图标——桌面、启动器、以及你打开的每个应用都来自世界树。
+专项验收需要空闲的 **35173** 和 **39187** 端口及可写的 `TMPDIR`。如果使用本机 Chromium 而非 Playwright 安装的版本，可通过 `VIBEOS_CHROMIUM_PATH` 指定路径。
 
-不依赖提供方的验证方式：
-
-```bash
-npm test                                   # 构建并运行 server 运行时的单元测试
-npm run e2e --workspace @vibeos/web        # Playwright（Chromium），对着确定性 agent 跑
-```
-
-e2e 会用 `VIBEOS_AGENT_MODE=deterministic` 启动服务端，因此不会调用任何提供方。
+日常开发可运行 `npm run dev` 启动两个 workspace（网页默认 `http://localhost:5173`，运行时默认 `localhost:8787`）。不用配置提供方也能打开仓库自带的应用。实时生成另需配置 `codex` CLI 和提供方，可用 `CODEX_BIN` 指定 CLI 路径；本地演示不验证这条链路。
 
 ## 现在能做什么
 
@@ -72,7 +68,7 @@ npm install                 # 根 workspace 安装（apps/*、packages/*）
 npm run dev                 # 同时启动 server（tsx watch）与 web（vite）
 npm test                    # server：tsc -b，再对 dist/*.test.js 跑 node --test
 npm run build               # 每个 workspace 的 tsc -b + vite build
-npm run e2e --workspace @vibeos/web   # Playwright + Chromium，确定性 agent
+npm run e2e --workspace @vibeos/web   # 通用 Playwright 套件；演示专项使用上面的配置
 ```
 
 | 环境变量 | 默认值 | 作用 |
@@ -109,7 +105,7 @@ npm run e2e --workspace @vibeos/web   # Playwright + Chromium，确定性 agent
 - 可丢弃仓库的修复、浏览器无障碍门禁。
 - 种子系统视图的迁移。
 
-本项目是一个已收尾的实验性里程碑：目标达成，除非输入或目标改变，否则不再计划主动开发（见 [`docs/project-status.md`](docs/project-status.md)）。若再次启动，方向是更可靠的生成式 2D/3D 软件、自动化的视觉与无障碍验证、真正可用的恢复体验、来源追踪、可分享的世界树、协作，以及显式的设备桥接——这些都是愿景，不是当前已交付的行为。
+[早期实验里程碑的关闭记录](docs/project-status.md)是历史记录，不代表当前发布或验收结论。本地演示的复验进度见 [STATUS.md](STATUS.md)。更可靠的生成式 2D/3D 软件、自动化视觉与无障碍验证、恢复体验、来源追踪、可分享的世界树、协作和设备桥接仍未交付。
 
 ## 许可
 

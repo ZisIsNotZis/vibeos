@@ -22,7 +22,8 @@ npx --no-install playwright test --config apps/web/playwright.local.config.ts
 The browser suite starts a fresh world, state file and job directory under
 `TMPDIR`. It uses loopback ports **35173** (web) and **39187** (runtime), refuses
 existing servers and aborts non-local HTTP(S) requests (including public fonts).
-Run it with those two ports free. Screenshots of the installed app, resumed
+Run it with those two ports free. Use a short, writable base for `TMPDIR`
+(e.g. `/var/tmp` on Linux) to leave room for Chromium’s profile socket path. Screenshots of the installed app, resumed
 notebook and restored Appearance settings are written to Playwright’s output
 directory (`apps/web/test-results` by default).
 
