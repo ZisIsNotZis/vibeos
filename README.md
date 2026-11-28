@@ -18,13 +18,9 @@ VibeOS runs a desktop in a browser tab. Its live generation harness is designed 
 
 The first-save fix keeps the window still while it fades in, so a click reaches the note even while the window is opening. See [STATUS.md](STATUS.md) for the current verification and earlier evidence.
 
-Use Node.js 22.19+, npm, and local Chromium. After `npm install`, follow the walkthrough for the two local servers and an isolated world, or run the dedicated acceptance suite from the repository root:
-
-```bash
-npx --no-install playwright test --config apps/web/playwright.local.config.ts
-```
-
-The suite needs free ports **35173** and **39187** and a writable `TMPDIR`. Set `VIBEOS_CHROMIUM_PATH` if using a local Chromium binary instead of Playwright's installed browser.
+Use the [acceptance guide](docs/local-browser-demo.md#rerun-the-acceptance-checks)
+for dependency setup, the build, and the offline test suite. To try the flow
+instead, follow the [manual walkthrough](docs/local-browser-demo.md#try-it-yourself).
 
 For regular development, `npm run dev` starts both workspaces (web: `http://localhost:5173`; runtime: `localhost:8787`). Committed apps are available without a provider. Live generation is a separate mode that requires a configured `codex` CLI/provider (`CODEX_BIN` overrides the binary); the local acceptance does not verify it.
 
