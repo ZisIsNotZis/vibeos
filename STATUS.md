@@ -11,7 +11,7 @@ VibeOS 是一个实验性的本地优先浏览器桌面，不是生产操作系�
 - **主线复验：** 构建通过，服务端 **78/78**。以出现问题的 Chrome 157、原视口和原浏览器用例，用三套全新运行数据完整复跑，均为 **4/4**。覆盖安装、首开、保存、刷新后二次保存、关闭重开，以及 Settings 的外观恢复。
 - **独立复验：** 从增量包导入同一代码，在另一份干净检出中离线安装依赖。Chrome for Testing **157.0.8103.78** 和 **149.0.7790.0** 使用新运行目录各通过 **4/4**，保留 trace 和截图。
 
-按[本地浏览器演示](docs/local-browser-demo.md)复跑。交付包旁的 `evidence/README.md` 索引失败和修正后的追踪、截图、运行日志及独立复验；浏览器验收不需要模型服务。
+从公开检出按[本地浏览器演示](docs/local-browser-demo.md)手动操作或运行验收；不需要模型服务或历史交付包。[验收证据入口](docs/local-browser-demo.md#read-the-evidence)列出了仓内用例、预期结果和查阅本次复跑 trace、截图的方法。上面提到的历史 trace 和截图未随仓库发布。
 
 ## 历史证据
 
@@ -21,7 +21,7 @@ VibeOS 是一个实验性的本地优先浏览器桌面，不是生产操作系�
 | 基线 `cf652952580167a8f84a737b9fc6ac03fdef6040` | App Shop 能安装并注册应用。确定性模式首次打开缺少可加载产物，后台报错但窗口仍显示加载中，刷新后也未恢复。另有两项旧测试分别使用过期的安装按钮文案和不再唯一的 Settings 标题；这两项断言失败不是上述产品故障。 |
 | 冻结候选 `d7b1dde16f7b9933f3f51b0895d2145efa94926e` | 构建通过，服务端 **78/78**，本地 Chromium 专项 **4/4**。独立工作树另行跑通笔记安装、保存、刷新、重开和 Settings 恢复，并确认两本笔记的数据隔离、内置 Tetris 仍可用。 |
 
-上一轮 `d7b1dde` 交付的仓外证据索引 索引 `build-and-server.log`、`browser.log`、`baseline-independent.md` 和 `independent/acceptance.log`，以及验收截图。仓内 [docs/screenshots/](docs/screenshots/) 是界面示例，不是本次验收证据。
+仓内 [docs/screenshots/](docs/screenshots/) 是界面示例，不是验收截图。
 
 ## 验收边界
 
