@@ -18,13 +18,7 @@ VibeOS 在一个浏览器标签页里运行桌面。打开缺失的应用、页�
 
 现在窗口打开时只淡入、不移动，刚打开的笔记也能接到保存点击。当前复验和旧版本的记录见 [STATUS.md](STATUS.md)。
 
-准备 Node.js 22.19+、npm 和本机 Chromium。运行 `npm install` 后，可按演示指南启动两个本地服务（使用独立的世界目录），也可在仓库根目录运行专项验收：
-
-```bash
-npx --no-install playwright test --config apps/web/playwright.local.config.ts
-```
-
-专项验收需要空闲的 **35173** 和 **39187** 端口及可写的 `TMPDIR`。如果使用本机 Chromium 而非 Playwright 安装的版本，可通过 `VIBEOS_CHROMIUM_PATH` 指定路径。
+从干净检出开始，请按[验收指南](docs/local-browser-demo.md#rerun-the-acceptance-checks)准备依赖、构建并运行离线测试；想亲自操作，可按[手动演示](docs/local-browser-demo.md#try-it-yourself)启动桌面。
 
 日常开发可运行 `npm run dev` 启动两个 workspace（网页默认 `http://localhost:5173`，运行时默认 `localhost:8787`）。不用配置提供方也能打开仓库自带的应用。实时生成另需配置 `codex` CLI 和提供方，可用 `CODEX_BIN` 指定 CLI 路径；本地演示不验证这条链路。
 
