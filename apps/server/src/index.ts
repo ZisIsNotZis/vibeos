@@ -3,7 +3,8 @@ import { createServer } from 'node:http';
 import { OperatingSystemRuntime } from './runtime.js';
 import { worldRoot } from './paths.js';
 import { CodexAgentAdapter } from './codex-agent.js';
-import type { AgentResult, AgentTask, RuntimeIntent } from '@vibeos/shared';
+import { deterministicAgent } from './deterministic-agent.js';
+import type { RuntimeIntent } from '@vibeos/shared';
 import { log } from './logging.js';
 import { readFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { marked, Renderer } from 'marked';
@@ -27,7 +28,7 @@ const clients = new Set<any>();
 const bridgeRequesters = new Map<string, any>();
 let runtime: OperatingSystemRuntime;
 const agent = process.env.VIBEOS_AGENT_MODE === 'deterministic'
-  ? { async fulfill(task: AgentTask): Promise<AgentResult> { return { ok: true, capability: task.capability }; } }
+  ? deterministicAgent
   : new CodexAgentAdapter(undefined, event => { if (event.kind === 'end') runtime.completeTask(event.taskId, event.title, event.text, event.status !== 'error'); else runtime.reportTask(event.taskId, event.title, event.kind, event.text); });
 runtime = new OperatingSystemRuntime(agent, { send(event) { const detail = event.type === 'operation' ? `${event.operation.id} ${event.operation.state}` : event.type === 'trace' ? `${event.operationId ?? '-'} ${event.message}` : ''; log('runtime', `${event.type} ${detail}`); const payload = JSON.stringify(event); if (event.type === 'bridge_result') { const client = bridgeRequesters.get(event.requestId); bridgeRequesters.delete(event.requestId); if (client?.readyState === 1) client.send(payload); return; } for (const client of clients) if (client.readyState === 1) client.send(payload); } }, store);
 const port = Number(process.env.VIBEOS_PORT ?? 8787);
