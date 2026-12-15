@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VibeOS · 本地验收</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f5ee;color:#162c2b;font:16px/1.7 system-ui,sans-serif}main{width:min(1120px,92%);margin:auto}header,footer,nav{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}header,footer{padding:24px 0;border-bottom:1px solid #b6c6be}header b{font-size:23px;letter-spacing:-1px}a{color:#095c54;text-underline-offset:4px}section{padding:32px 0;border-bottom:1px solid #bccac2}.hero,.grid{display:grid;grid-template-columns:1fr 1.2fr;gap:36px;align-items:center}h1{font-size:clamp(34px,4vw,54px);line-height:1.2;letter-spacing:-.04em;margin:14px 0}h2{font-size:26px;line-height:1.35;margin:0 0 18px}h3,p,figure{margin:8px 0}img{width:100%;display:block;border-radius:12px}figcaption,small{font-size:14px;color:#50635e}figcaption{margin-top:6px}em{font:600 14px system-ui;color:#09645d;background:#d4ebe1;padding:5px 10px;border-radius:20px}.flow,.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:2px;list-style:none;padding:0}.flow li{background:#123b39;color:#eefbf5;padding:20px}.flow b,.metrics b{display:block;color:#acf3d2;font-size:18px;margin-bottom:8px}.metrics{gap:18px}.metrics div{border-top:3px solid #087361;padding:10px 0}.metrics b{color:#09645d;font-size:28px}.metrics .warn{border-color:#a96326}.warn b{color:#914717}.grid{align-items:start}code{font-size:14px;overflow-wrap:anywhere}details{margin:16px 0}summary{cursor:pointer;color:#095c54;font-weight:bold}footer{margin-bottom:32px}@media(max-width:760px){.hero,.grid{grid-template-columns:1fr;gap:15px}.flow,.metrics{grid-template-columns:1fr 1fr}.flow li{padding:14px}section{padding:24px 0}nav{font-size:14px}}
+</style>
+<main>
+<header><b>VibeOS　<small>0.1.0</small></b><nav><a href="#path">运行原理</a><a href="#checks">验收证据</a><a href="#limits">下一步</a></nav></header>
+<section class="hero"><div><em>2026-12-15 · 本地实验</em><h1>应用还不存在，<br>也能先打开吗？</h1><p>如果桌面能在第一次使用时补齐缺失的软件，用户就能从刚才的操作继续。VibeOS 在浏览器里验证这个想法。生成的页面保存在本地，下次打开可以直接使用。</p></div>
+<figure><a href="screenshots/desktop.png"><img src="screenshots/desktop.png" alt="浏览器桌面上的应用窗口与底部程序坞"></a><figcaption>仓库收录的桌面示例 · 点击查看原图</figcaption></figure></section>
+<section id="path"><h2>从一次点击到可复用的页面</h2>
+<p>“世界树”把应用、子页面和数据放在各自的目录里。已有页面直接加载，只有缺失的节点才需要走完整流程。</p>
+<ol class="flow"><li><b>01　查找 →</b>桌面记录要打开的节点、路径和原操作。</li><li><b>02　生成 →</b>工作器在暂存目录里写候选文件，交回结构化结果。</li><li><b>03　校验 →</b>检查文件和入口。拒绝不合格产物，发布后加载失败则回滚。</li><li><b>04　继续</b>运行时重新加载节点，原窗口显示页面。应用自己处理本地交互。</li></ol>
+<p>这个分界让桌面无需理解每个应用的命令。更换应用只需更换它的内容，窗口、存储和消息桥仍然通用。</p></section>
+<section id="checks"><h2>本轮验证了什么</h2>
+<div class="metrics"><div><b>79 / 79</b>服务端用例通过</div><div><b>25 / 25</b>Chromium 功能检查</div><div><b>已响应</b>主地址 · 实时模型</div><div class="warn"><b>连接被拒</b>备用地址 · 本机探测</div></div>
+<div class="grid"><div><h3>证据需要分开看</h3><p>构建通过。服务测试覆盖候选校验、数据保留和发布回滚。Chromium 在两个独立临时世界中连续通过全部功能检查。固定工作器验证了安装前文件缺失、首次打开后页面可见、关闭重开复用已发布文件。另有 3 个文档截图任务按配置跳过。</p><p>主地址只列出 Qwen4-35B-A3B。Codex 通过本机中继完成两次真实安装任务。设置页显示实际模型，连续修改资源权限也能分别保存。</p></div>
+<div><h3>网络中断时会怎样</h3><p>本地测试依次模拟断连、服务忙和恢复。中继轮换地址，每轮失败后随机等待，最长 60 秒。三次尝试保留同一请求标识，认证失败立即返回。</p><p>两个地址通往同一服务器，不能抵御整机故障。上游是否按标识去重尚未验证。已开始传输的响应不会自动重放。</p></div></div>
+<h3>一次安装，为什么写了四个文件？</h3>
+<p>我们给真实模型两次相同的 Tea Timer 安装任务。安装只需建立应用身份，页面留到首次打开时生成。第一版工单同时要求完成页面交互，模型提前写出了计时器。</p>
+<div class="grid"><div><b>原工单 · 4 个文件</b><div style="background:#a45622;height:10px;margin:8px 0"></div>节点清单、图标、HTML 和样式表<br><small>约 87 秒 · 输出 4,260 个 token</small></div><div><b>分离安装指令后 · 2 个文件</b><div style="background:#087361;width:50%;height:10px;margin:8px 0"></div>节点清单和图标<br><small>约 35 秒 · 输出 834 个 token</small></div></div>
+<p>两次都通过了文件校验。用 Chromium 检查首轮页面时，倒计时从 2:00 走到 1:59，切换预设后计时已停，按钮仍写着 Pause。文件合格无法保证页面状态和操作提示一致。</p>
+<small><a href="identity-smoke.json">查看两次工单的脱敏记录</a>。每种提示仅观察一次，均用临时世界、fast 投入和 low 推理。耗时取自任务日志，会受排队和缓存影响，不能据此估算稳定提速。</small>
+<details><summary>查看模型设置的变化</summary>
+<div class="grid"><figure><img src="screenshots/model-before.png" alt="旧版本提供三个模型档位和前缀选项"><figcaption>此前可选的三个名称都未出现在服务的模型列表中。</figcaption></figure><figure><img src="screenshots/model-current.png" alt="当前版本显示 Qwen4-35B-A3B 和推理选项"><figcaption>现在显示工作器实际请求的模型。推理等级是否生效还取决于服务支持。</figcaption></figure></div></details>
+<details><summary>复核方法与源码</summary><p>在仓库根目录运行 <code>npm ci</code>、<code>npx playwright install --no-shell chromium</code>，再依次执行 <code>npm run build</code>、<code>npm test</code>、<code>npm run e2e</code>。浏览器测试使用独立的临时世界。</p>
+<a href="../apps/server/src/model-relay.test.ts">网络故障用例</a> · <a href="../apps/web/tests/os.spec.ts">应用安装用例</a> · <a href="../apps/web/e2e/os.spec.ts">桌面交互用例</a></details></section>
+<section id="limits" class="grid"><div><h2>下一步的判断依据</h2><p>若要评估实时生成能力，先用同一份小任务对照固定工作器和真实模型，分别记录产物是否合格、能否完成操作和重开后能否继续。一次连通性检查无法回答这些问题。</p></div><div><h3>投入与协作</h3><p>本轮约 18 分钟，集中在本地构建、浏览器验收和双地址接入。使用一台开发机，完成连通性探测和两次真实安装，未进行批量评测。暂不需要用户介入。</p><p>仅适合可信的本地实验。任务记录可供诊断。进程重启后不会自动续跑，尚无生产级隔离。</p></div></section>
+<footer><small>静态快照 · 随验收结果更新</small><nav><a href="../README.zh-CN.md">启动指南</a><a href="vibeos-design.md">设计</a><a href="../papers/CLAIMS.md">历史证据</a></nav></footer></main></html>

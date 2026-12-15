@@ -296,6 +296,21 @@ test('resource-specific generation access defaults, persists, and reaches genera
   assert.deepEqual((agent.tasks.at(-1)?.context?.settings as any)?.generationAccess, access);
 });
 
+test('rapid access changes merge independently and reject unknown resources', async () => {
+  const store = new MemoryStore();
+  const runtime = new OperatingSystemRuntime(new FakeAgent(), { send() {} }, store);
+  await Promise.all([
+    runtime.dispatch({ type: 'set_generation_access', resource: 'knowledge', value: 'recommended' }),
+    runtime.dispatch({ type: 'set_generation_access', resource: 'assets', value: 'allowed' })
+  ]);
+  const bad = await runtime.dispatch({ type: 'set_generation_access', resource: 'unknown', value: 'allowed' } as any);
+  assert.equal(bad.state, 'failed');
+  const restored = new OperatingSystemRuntime(new FakeAgent(), { send() {} }, store);
+  assert.deepEqual(restored.snapshot().settings.generationAccess, {
+    knowledge: 'recommended', assets: 'allowed', code: 'off', packages: 'off'
+  });
+});
+
 test('resource-specific generation access rejects malformed policies without persistence', async () => {
   const store = new MemoryStore(); const runtime = new OperatingSystemRuntime(new FakeAgent(), { send() {} }, store);
   const before = (runtime.snapshot().settings as any).generationAccess;

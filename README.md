@@ -4,9 +4,13 @@
 
 # VibeOS
 
+Experimental local runtime · [Acceptance dashboard](docs/dashboard.html) (open locally in a browser)
+
+[Offline walkthrough and acceptance guide](docs/local-browser-demo.md)
+
 ### A browser-hosted operating system that grows on demand
 
-VibeOS runs a desktop in a browser tab. Its live generation harness is designed to ask a scoped Codex worker for a missing app, page, or child window, validate and publish the result to `world/`, then resume the original action.
+**VibeOS runs a desktop in a browser tab and writes the software it is missing: open an app, a page, or a child window of an app that does not exist yet, and a scoped Codex worker generates it — validated, published into `world/`, and resumed where your original action left off.**
 
 ![VibeOS desktop](docs/screenshots/desktop.png)
 
@@ -14,15 +18,28 @@ VibeOS runs a desktop in a browser tab. Its live generation harness is designed 
 
 ## Quick start
 
-**Start with the [local browser demo](docs/local-browser-demo.md).** It uses the real desktop and app storage without a model provider or account. The walkthrough takes you from a launcher search with no matches to **Search in App Shop** → **Install** → **Open**, then shows how to save a note, refresh, and reopen it from the launcher. It also checks that Settings retains appearance choices after refresh. The note editor is a scripted fixture, not AI-generated software.
+Requirements: Node.js 22.19+, npm, and a `codex` CLI/provider on `PATH` (override the binary with `CODEX_BIN`) for live generation. Without a provider you can still browse the apps committed under `world/apps/`.
 
-The first-save fix keeps the window still while it fades in, so a click reaches the note even while the window is opening. See [STATUS.md](STATUS.md) for the current verification and earlier evidence.
+Live generation uses the private Responses service. Supply the token via the server environment variable `VIBEOS_MODEL_TOKEN` or a private `~/.config/vibeos/model-token` file. See [network and recovery limits](docs/project-status.md).
 
-Use the [acceptance guide](docs/local-browser-demo.md#rerun-the-acceptance-checks)
-for dependency setup, the build, and the offline test suite. To try the flow
-instead, follow the [manual walkthrough](docs/local-browser-demo.md#try-it-yourself).
+```bash
+npm ci
+npm run build
+npm run dev
+```
 
-For regular development, `npm run dev` starts both workspaces (web: `http://localhost:5173`; runtime: `localhost:8787`). Committed apps are available without a provider. Live generation is a separate mode that requires a configured `codex` CLI/provider (`CODEX_BIN` overrides the binary); the local acceptance does not verify it.
+`npm run dev` starts both workspaces. Open the Vite URL (default `http://localhost:5173`); the runtime listens on `ws://localhost:8787` and answers `/health` with `{"ok":true}`. Click any icon — desktop, launcher, and every app you open come from the world tree.
+
+Verify the build without a provider. Chromium and Python 3 are needed for browser checks. Stop the dev servers first so ports 5173 and 8787 are free.
+
+```bash
+npx playwright install --no-shell chromium
+npm run build
+npm test                                   # build + unit tests for the server runtime
+npm run e2e --workspace @vibeos/web        # Playwright (Chromium) against a deterministic agent
+```
+
+Browser checks use an isolated world and a fixed-output worker without contacting a model.
 
 ## What it can do now
 
@@ -33,7 +50,7 @@ For regular development, `npm run dev` starts both workspaces (web: `http://loca
 - **A capability bridge, not a script tag** — generated pages call `window.vibeOS` for navigation, state read/write, patch-based state updates with revisions, notifications, `ai.command` (scoped to an app, its descendants, or the whole world) and `process.run`.
 - **An assistant with real context** — window screenshots, recent operations and node identity are handed to the agent, and the agent can ask structured or free-text questions back.
 - **Thirty-nine world nodes shipped** — 3D model and CAD editors, MIDI and music studios, games (CS 1.6, DotA 2, Warcraft III, Minesweeper, FreeCell, Tetris…), browsers with child sites, phone and Android simulators, office and code editors.
-- **Input and appearance** — a bundled Pinyin input method, light/dark/desert appearance modes, dock placement, UI and mono typefaces, five display scales, and model/reasoning/effort/search settings surfaced in the OS settings app.
+- **Input and appearance** — a bundled Pinyin input method, light/dark/desert appearance modes, dock placement, UI and mono typefaces, five display scales, and the active model and reasoning/effort/search controls surfaced in the OS settings app.
 
 ## Architecture
 
@@ -64,7 +81,7 @@ npm install                 # root workspace install (apps/*, packages/*)
 npm run dev                 # server (tsx watch) + web (vite) together
 npm test                    # server: tsc -b, then node --test on dist/*.test.js
 npm run build               # tsc -b + vite build for every workspace
-npm run e2e --workspace @vibeos/web   # broader Playwright suite; the local demo uses the config above
+npm run e2e --workspace @vibeos/web   # Playwright, Chromium, deterministic agent
 ```
 
 | Variable | Default | Effect |
@@ -75,7 +92,7 @@ npm run e2e --workspace @vibeos/web   # broader Playwright suite; the local demo
 | `VIBEOS_AGENT_MODE` | live | `deterministic` swaps the Codex adapter for a scripted one |
 | `CODEX_BIN` | `codex` | provider binary used for generation |
 | `VIBEOS_GENERATION_CONCURRENCY` | `2` | parallel generation workers |
-| `VIBEOS_GENERATION_TIMEOUT_MS` | `900000` | per-generation timeout |
+| `VIBEOS_GENERATION_TIMEOUT_MS` | — | optional worker deadline in milliseconds |
 
 Visual changes require screenshot review; the repo keeps its UI evidence in `docs/screenshots/`.
 
@@ -101,7 +118,7 @@ Issues and focused pull requests are welcome. Keep core generic, put app-specifi
 - Disposable-repository repair, browser accessibility gates.
 - Migration of the seeded system views.
 
-The earlier [experimental milestone closure](docs/project-status.md) is historical, not a current release or acceptance claim. Follow [STATUS.md](STATUS.md) for the local demo's verification status. Better generated 2D/3D software, automated visual and accessibility verification, recovery UX, provenance tracking, shareable world trees, collaboration, and device bridges remain aspirations, not shipped behaviour.
+Beyond the [current acceptance scope](docs/dashboard.html), future directions include sharper generated 2D/3D software, automated visual and accessibility verification, a real recovery UX, provenance tracking, shareable world trees, collaboration, and explicit device bridges — aspirations today, not shipped behaviour.
 
 ## License
 

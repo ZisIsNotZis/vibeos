@@ -1,9 +1,10 @@
+import { workerModel } from './model-relay.js';
 import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { homedir } from 'node:os';
-import type { AgentTask, AgentQuestion, EffortLevel, GenerationAccess, GenerationAccessLevel, ModelLevel, SearchLevel } from '@vibeos/shared';
+import type { AgentTask, AgentQuestion, EffortLevel, GenerationAccess, GenerationAccessLevel, SearchLevel } from '@vibeos/shared';
 
-export type WorkerModel = `gpt-5.6-${ModelLevel}` | `gh/gpt-5.6-${ModelLevel}`;
+export type WorkerModel = typeof workerModel;
 export type WorkerProfile = { effort: EffortLevel; model: WorkerModel; reasoning: 'none' | 'low' | 'medium' | 'high' | 'xhigh' | 'max' | 'ultra'; repairBudget: number; cooperativeBudgetMs?: number };
 export const ULTRA_COOPERATIVE_BUDGET_MS = 60 * 60 * 1000;
 export type DeferredCapabilityPolicy = { requiredWhenUsed: true; mechanisms: ['child_surface', 'ai_command'] };
@@ -21,8 +22,7 @@ export type JobState = 'staged' | 'running' | 'waiting_input' | 'verifying' | 'r
 
 const effortTable: Record<EffortLevel, { repairBudget: number; cooperativeBudgetMs?: number }> = { fast: { repairBudget: 0 }, balanced: { repairBudget: 1 }, quality: { repairBudget: 2 }, ultra: { repairBudget: 3, cooperativeBudgetMs: ULTRA_COOPERATIVE_BUDGET_MS } };
 
-export function modelName(model: ModelLevel, useGhPrefix = false): WorkerModel { return `${useGhPrefix ? 'gh/' : ''}gpt-5.6-${model}` as WorkerModel; }
-export function selectWorkerProfile(effort: EffortLevel, model: WorkerProfile['model'] = modelName('terra'), reasoning: WorkerProfile['reasoning'] = effort === 'fast' ? 'low' : effort === 'ultra' ? 'max' : effort === 'balanced' ? 'medium' : 'high'): WorkerProfile { return { effort, model, reasoning, ...effortTable[effort] }; }
+export function selectWorkerProfile(effort: EffortLevel, model: WorkerProfile['model'] = workerModel, reasoning: WorkerProfile['reasoning'] = effort === 'fast' ? 'low' : effort === 'ultra' ? 'max' : effort === 'balanced' ? 'medium' : 'high'): WorkerProfile { return { effort, model, reasoning, ...effortTable[effort] }; }
 
 const resourceLevels: GenerationAccessLevel[] = ['off', 'allowed', 'recommended'];
 const searchResourcePolicy: Record<SearchLevel, GenerationAccess> = {
@@ -50,7 +50,7 @@ export function createStagedJob(task: AgentTask, paths: HarnessPaths): StagedJob
   const input = join(root, 'input'); const framework = join(root, 'framework'); const output = join(root, 'output'); const outputApp = join(output, 'app'); const evidence = join(root, 'evidence');
   for (const path of [input, framework, outputApp, evidence, join(root, 'home'), join(root, 'tmp')]) mkdirSync(path, { recursive: true });
   if (existsSync(liveTarget)) copySourceTree(liveTarget, outputApp);
-  const settings = task.context?.settings; const profile = selectWorkerProfile(settings?.effort ?? 'quality', modelName(settings?.model ?? 'terra', settings?.useGhPrefix ?? false), settings?.reasoning ?? 'high');
+  const settings = task.context?.settings; const profile = selectWorkerProfile(settings?.effort ?? 'quality', workerModel, settings?.reasoning ?? 'high');
   const references = inspectExplicitReferences(task);
   const resourcePolicy = selectResourcePolicy(settings?.search ?? 'none', settings?.generationAccess, references);
   const deferredCapabilities: DeferredCapabilityPolicy = { requiredWhenUsed: true, mechanisms: ['child_surface', 'ai_command'] };
@@ -67,7 +67,7 @@ export function createStagedJob(task: AgentTask, paths: HarnessPaths): StagedJob
     existingFiles: task.context.existingFiles,
     acceptance: task.context.acceptance,
     observation: task.context.observation ? { ...task.context.observation, path: 'input/observation/window.png' } : undefined,
-    settings: settings ? { model: settings.model, useGhPrefix: settings.useGhPrefix, reasoning: settings.reasoning, effort: settings.effort, search: settings.search, generationAccess: resourcePolicy } : undefined
+    settings: settings ? { model: profile.model, reasoning: settings.reasoning, effort: settings.effort, search: settings.search, generationAccess: resourcePolicy } : undefined
   } : undefined;
   const identity = task.capability === 'app:identity' ? { requestedName: (task.input as { name?: string } | undefined)?.name ?? appId, canonicalName: canonicalAppName((task.input as { name?: string } | undefined)?.name ?? appId), appId } : undefined;
   writeFileSync(workOrder, JSON.stringify({ v: 2, operationId: task.operationId, capability: task.capability, outcome: coherentOutcome(task), identity, intent: task.intent, input: task.input, context, target: { appId, output: 'output/app' }, profile, resourcePolicy, deferredCapabilities, references }) + '\n');
@@ -97,16 +97,10 @@ export function updateJobRecord(staged: Pick<StagedJob, 'root'>, state: JobState
 export function buildCodexInvocation(staged: Pick<StagedJob, 'root' | 'resultSchema' | 'resultFile'>, profile: WorkerProfile, search: SearchLevel, prompt: string, command = 'codex', baseEnv: NodeJS.ProcessEnv = process.env, forceSearch = false): CodexInvocation {
   const args = ['-a', 'never'];
   if (search !== 'none' || forceSearch) args.push('--search');
-  args.push('exec', '--ephemeral', '--model', profile.model, '-c', `model_reasoning_effort=${profile.reasoning}`, '--sandbox', 'workspace-write', '--cd', staged.root, '--output-schema', staged.resultSchema, '--output-last-message', staged.resultFile, '--json', prompt);
-  // Preserve the user's Codex configuration/authentication. Omniroute and
-  // localhost providers are commonly configured in ~/.codex/config.toml.
+  args.push('exec', '--skip-git-repo-check', '--ephemeral', '--model', profile.model, '-c', `model_reasoning_effort=${profile.reasoning}`, '--sandbox', 'workspace-write', '--cd', staged.root, '--output-schema', staged.resultSchema, '--output-last-message', staged.resultFile, '--json', prompt);
   const home = baseEnv.HOME ?? homedir(); const codexHome = baseEnv.CODEX_HOME ?? join(home, '.codex'); const temporary = join(staged.root, 'tmp');
   mkdirSync(temporary, { recursive: true });
   const env: Record<string, string> = { PATH: baseEnv.PATH ?? '/usr/local/bin:/usr/bin:/bin', HOME: home, CODEX_HOME: codexHome, TMPDIR: temporary, LANG: baseEnv.LANG ?? 'C.UTF-8' };
-  // Codex may authenticate through the environment even when its provider is
-  // configured in ~/.codex/config.toml. Forward only the credential it needs;
-  // do not pass the entire parent environment into a worker.
-  if (baseEnv.OPENAI_API_KEY) env.OPENAI_API_KEY = baseEnv.OPENAI_API_KEY;
   return { command, args, cwd: staged.root, env };
 }
 

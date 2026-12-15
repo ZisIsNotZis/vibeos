@@ -1,28 +1,43 @@
-# VibeOS project status
+# VibeOS local operation
 
-## Classification
+The [acceptance dashboard](dashboard.html) is the current snapshot. The
+[claims ledger](../papers/CLAIMS.md) describes earlier revisions. The
+September 2026 milestone predates the current provider and browser checks.
 
-Closed milestone: a browser-hosted operating-system runtime for software that
-does not exist yet (desktop windows, launcher, persistence, generic app bridges,
-and a lazy generation harness).
+## Live generation
 
-## Status
+Run the server on a trusted machine and network. Set `VIBEOS_MODEL_TOKEN`
+on the server or place the token alone in `~/.config/vibeos/model-token`
+(mode 0600). The adapter starts a private loopback Responses endpoint for each
+worker, including repairs and resumed questions. The host supplies the bearer
+header. Neither the token nor the upstream URL is required in worker arguments.
+The worker runs as the local user. Environment filtering does not provide
+filesystem isolation from this user's credentials.
 
-Closed as a milestone (2026-09-29). The runtime reached its experimental goal;
-no active development is planned unless the project's inputs or goals change.
+The [relay](../apps/server/src/model-relay.ts) uses two private HTTP addresses
+for one service. Requests and tokens traverse that network in plaintext.
+The active model is declared in [shared](../packages/shared/src/index.ts).
+Legacy model and prefix fields in saved settings are ignored for routing.
+The CLI can fall back to generic model metadata. Support for each reasoning
+level and search option depends on the provider.
 
-## Evidence
+Connection loss before response headers, idle timeout (two hours), overload
+and selected temporary HTTP failures trigger endpoint rotation. A failed
+round backs off with jitter up to one minute, indefinitely while connected.
+Each retry retains the request body and idempotency key. Exactly-once
+processing depends on upstream support. A response already being streamed
+is never replayed by the relay. Authentication and invalid input require
+correction. An explicit positive `VIBEOS_GENERATION_TIMEOUT_MS` limits a
+worker, including its retries. By default there is no whole-worker deadline.
 
-- Design: [`vibeos-design.md`](vibeos-design.md) and
-  [`generation-harness-plan.md`](generation-harness-plan.md).
-- Automated checks: `npm test`; browser checks via `npm run e2e --workspace
-  @vibeos/web`; screenshots under [`screenshots/`](screenshots/).
-- Architecture boundary: core owns generic mechanisms; generated world content
-  owns app-specific meaning (see [`../AGENTS.md`](../AGENTS.md)).
+## Recovery and scope
 
-## Boundaries and deferred work
+Inspect `world/.jobs/` for staged files, events, validation and publication
+records. Treat them as private. A live worker can resume a pending question
+within the same server process. Restarting the server loses that in-memory
+association. Check the job and live world before resubmitting interrupted
+work. There is no automatic cross-restart job replay.
 
-The app is experimental and local-first; it is not a production operating
-system. Improved generated 2D/3D software, visual/accessibility verification,
-recovery UX, provenance, shareable worlds, collaboration, and device bridges
-remain aspirations and are out of scope.
+See the [runtime design](vibeos-design.md), [generation contract](generation-harness-plan.md)
+and [core boundary](../AGENTS.md). Production isolation, accessibility
+certification, provenance and collaboration remain open.

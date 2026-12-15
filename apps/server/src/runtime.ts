@@ -88,6 +88,15 @@ export class OperatingSystemRuntime {
         case 'search_apps': break;
         case 'storage_read': this.readStorage(intent.appId, intent.key); break;
         case 'storage_write': this.writeStorage(intent.appId, intent.key, intent.value); break;
+        case 'set_generation_access': {
+          if (typeof intent.resource !== 'string' || !Object.hasOwn(defaultGenerationAccess, intent.resource)) throw new Error('Invalid resource.');
+          // Merge against the latest state even when earlier snapshots are still in transit.
+          this.setSetting('generationAccess', {
+            ...(this.state.settings.generationAccess ?? defaultGenerationAccess),
+            [intent.resource]: intent.value
+          });
+          break;
+        }
         case 'set_setting': this.setSetting(intent.key, intent.value); break;
         case 'set_appearance': this.setAppearance(intent.key, intent.value); break;
         case 'run_action': await this.runAction(intent); break;

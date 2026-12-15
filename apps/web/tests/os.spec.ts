@@ -4,12 +4,19 @@ async function openLauncherApp(page: import('@playwright/test').Page, name: stri
   await page.getByRole('textbox', { name: 'Search launcher apps' }).fill(name);
   await page.locator('.launcher').getByRole('button', { name, exact: true }).click();
 }
-async function closeAllWindows(page: import('@playwright/test').Page) { const controls = page.getByLabel('Close window'); for (let count = await controls.count(); count > 0; count--) { await controls.last().click(); await expect(controls).toHaveCount(count - 1); } }
+async function closeAllWindows(page: import('@playwright/test').Page) {
+  await expect(page.locator('.dock button').nth(2)).toBeVisible();
+  const controls = page.getByLabel('Close window');
+  for (let count = await controls.count(); count > 0; count--) {
+    await controls.last().evaluate(element => (element as HTMLButtonElement).click());
+    await expect(controls).toHaveCount(count - 1);
+  }
+}
 test.describe('offline desktop @local-browser', () => {
   test.beforeEach(async ({ page, baseURL }) => {
     // The shell imports a public font; this slice deliberately uses local fallback fonts.
     const web = new URL(baseURL!);
-    const localOrigins = new Set([web.origin, `http://127.0.0.1:${web.port === '35173' ? '39187' : '8787'}`]);
+    const localOrigins = new Set([web.origin, 'http://localhost:8787', `http://127.0.0.1:${web.port === '35173' ? '39187' : '8787'}`]);
     await page.route(/^https?:/, (route) => localOrigins.has(new URL(route.request().url()).origin)
       ? route.continue() : route.abort());
     await page.goto('/');
@@ -101,6 +108,39 @@ test.describe('offline desktop @local-browser', () => {
     await settings.getByRole('button', { name: 'Maximize window' }).click();
     await expect(page.locator('.os')).toHaveClass(/auto-hide-chrome/);
   });
+});
+test('App Shop publishes an app identity, then opening and reopening publishes its surface', async ({ page }) => {
+  await page.goto('/');
+  await closeAllWindows(page);
+  const name = 'Browser E2E Test App';
+  await openLauncherApp(page, 'App Shop');
+  const shop = page.getByRole('article').filter({ hasText: 'App Shop' }).last();
+  await expect(shop.getByRole('heading', { name: 'App Shop' })).toBeVisible();
+  await shop.getByLabel('Search apps').fill(name);
+  const icon = 'http://localhost:8787/assets/apps/app-browser-e2e-test-app/icon.svg';
+  expect((await page.request.get(icon)).status()).toBe(404);
+  await shop.getByRole('button', { name: 'Install' }).click();
+  await expect.poll(async () => (await page.request.get(icon)).status()).toBe(200);
+  const row = shop.locator('.shop-results p').filter({ hasText: name });
+  await expect(row.locator('strong')).toHaveText(name);
+  await expect(row).toContainText('set up on first open');
+
+  const entry = 'http://localhost:8787/generated/apps/app-browser-e2e-test-app/index.html';
+  expect((await page.request.get(entry)).status()).toBe(404);
+  const openApp = async () => {
+    await openLauncherApp(page, name);
+    const frame = page.frameLocator(`iframe[title="${name}"]`);
+    await expect(frame.getByRole('heading', { name, exact: true })).toBeVisible();
+    await expect(frame.getByText('The workspace is ready.')).toBeVisible();
+  };
+  await openApp();
+  const published = await (await page.request.get(entry)).text();
+  expect(published).toContain('The workspace is ready.');
+  const app = page.locator('.window').filter({ has: page.locator('iframe[title="Browser E2E Test App"]') });
+  await app.getByLabel('Close window').click();
+  await expect(app).toHaveCount(0);
+  await openApp();
+  expect(await (await page.request.get(entry)).text()).toBe(published);
 });
 test('Firefox address navigation opens cached Google and Baidu pages in the same app', async ({ page }) => {
   await page.goto('/');

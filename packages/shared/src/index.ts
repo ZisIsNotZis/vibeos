@@ -1,3 +1,4 @@
+export const workerModel = 'Qwen4-35B-A3B';
 export type AppId = string;
 export type WindowState = 'normal' | 'minimized' | 'maximized';
 export type OperationState = 'pending' | 'ready' | 'failed' | 'cancelled';
@@ -73,6 +74,7 @@ export type VibeOSSettings = {
   };
 };
 export type SettingsIntent =
+  | { type: 'set_generation_access'; resource: keyof GenerationAccess; value: GenerationAccessLevel }
   | { type: 'set_setting'; key: 'model'; value: ModelLevel }
   | { type: 'set_setting'; key: 'useGhPrefix'; value: boolean }
   | { type: 'set_setting'; key: 'reasoning'; value: ReasoningLevel }

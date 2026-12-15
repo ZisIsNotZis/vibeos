@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { homedir } from 'node:os';
 import type { AgentTask, EffortLevel, SearchLevel, VibeOSSettings } from '@vibeos/shared';
-import { buildCodexInvocation, createStagedJob, inspectExplicitReferences, modelName, publishCandidate, readStructuredWorkerResult, selectResourcePolicy, selectWorkerProfile, validateCandidateTree } from './generation-harness.js';
+import { buildCodexInvocation, createStagedJob, inspectExplicitReferences, publishCandidate, readStructuredWorkerResult, selectResourcePolicy, selectWorkerProfile, validateCandidateTree } from './generation-harness.js';
 import { buildPrompt } from './codex-agent.js';
 
 const appearance = { mode: 'dark' as const, backgroundMode: 'fill' as const, autoHideChromeOnMaximize: false, dockPosition: 'bottom' as const, uiTypeface: 'modern' as const, monoTypeface: 'modern' as const, displayScale: 'default' as const, notificationDuration: 20 };
@@ -16,12 +16,10 @@ const task = (target: string, effort: EffortLevel = 'quality', search: SearchLev
 
 test('worker profiles use the selected base model and native reasoning efforts', () => {
   const expected: Array<[EffortLevel, string, string]> = [
-    ['fast', 'gpt-5.6-terra', 'low'], ['balanced', 'gpt-5.6-terra', 'medium'],
-    ['quality', 'gpt-5.6-terra', 'high'], ['ultra', 'gpt-5.6-terra', 'max']
+    ['fast', 'Qwen4-35B-A3B', 'low'], ['balanced', 'Qwen4-35B-A3B', 'medium'],
+    ['quality', 'Qwen4-35B-A3B', 'high'], ['ultra', 'Qwen4-35B-A3B', 'max']
   ];
   for (const [effort, model, reasoning] of expected) assert.deepEqual(selectWorkerProfile(effort), { effort, model, reasoning, repairBudget: effort === 'fast' ? 0 : effort === 'balanced' ? 1 : effort === 'quality' ? 2 : 3, ...(effort === 'ultra' ? { cooperativeBudgetMs: 60 * 60 * 1000 } : {}) });
-  assert.equal(modelName('terra', false), 'gpt-5.6-terra');
-  assert.equal(modelName('terra', true), 'gh/gpt-5.6-terra');
 });
 
 test('resource policy is independent from legacy search and explicit references raise only their resources', () => {
@@ -33,9 +31,9 @@ test('resource policy is independent from legacy search and explicit references 
 test('Codex invocation is contained, structured, and enables search only when selected', () => {
   const root = mkdtempSync(join(tmpdir(), 'vibeos-invocation-'));
   const staged = { root, resultSchema: join(root, 'schema.json'), resultFile: join(root, 'result.json') };
-  const none = buildCodexInvocation(staged, selectWorkerProfile('quality', modelName('terra', true)), 'none', 'work', 'codex', { PATH: '/usr/bin', CODEX_HOME: '/codex-auth', OPENAI_API_KEY: 'test-key', SECRET_TOKEN: 'never-forward' });
+  const none = buildCodexInvocation(staged, selectWorkerProfile('quality', 'Qwen4-35B-A3B'), 'none', 'work', 'codex', { PATH: '/usr/bin', CODEX_HOME: '/codex-auth', OPENAI_API_KEY: 'test-key', SECRET_TOKEN: 'never-forward' });
   assert.deepEqual(none.args.slice(0, 3), ['-a', 'never', 'exec']);
-  assert.ok(none.args.includes('gh/gpt-5.6-terra'));
+  assert.ok(none.args.includes('Qwen4-35B-A3B'));
   assert.ok(none.args.includes('model_reasoning_effort=high'));
   assert.ok(none.args.includes('workspace-write'));
   assert.ok(none.args.includes('--output-schema'));
@@ -44,9 +42,9 @@ test('Codex invocation is contained, structured, and enables search only when se
   assert.equal(none.args.includes('--search'), false);
   assert.equal(buildCodexInvocation(staged, selectWorkerProfile('balanced'), 'online_info', 'work').args.includes('--search'), true);
   assert.equal(buildCodexInvocation(staged, selectWorkerProfile('balanced'), 'none', 'work', 'codex', process.env, true).args.includes('--search'), true);
-  assert.deepEqual(Object.keys(none.env).sort(), ['CODEX_HOME', 'HOME', 'LANG', 'OPENAI_API_KEY', 'PATH', 'TMPDIR']);
+  assert.deepEqual(Object.keys(none.env).sort(), ['CODEX_HOME', 'HOME', 'LANG', 'PATH', 'TMPDIR']);
   assert.equal(none.env.CODEX_HOME, '/codex-auth');
-  assert.equal(none.env.OPENAI_API_KEY, 'test-key');
+  assert.equal(none.env.OPENAI_API_KEY, undefined);
   assert.equal('SECRET_TOKEN' in none.env, false);
 });
 
@@ -58,13 +56,13 @@ test('Codex invocation preserves the real Codex home when no override is configu
   assert.equal(invocation.env.CODEX_HOME, join(process.env.HOME ?? homedir(), '.codex'));
 });
 
-test('Codex invocation forwards OPENAI_API_KEY without forwarding unrelated secrets', () => {
+test('Codex invocation keeps host credentials out of worker environments', () => {
   const root = mkdtempSync(join(tmpdir(), 'vibeos-api-key-'));
   const staged = { root, resultSchema: join(root, 'schema.json'), resultFile: join(root, 'result.json') };
   const invocation = buildCodexInvocation(staged, selectWorkerProfile('balanced'), 'none', 'work', 'codex', {
     PATH: '/usr/bin', OPENAI_API_KEY: 'present', OTHER_SECRET: 'never-forward'
   });
-  assert.equal(invocation.env.OPENAI_API_KEY, 'present');
+  assert.equal(invocation.env.OPENAI_API_KEY, undefined);
   assert.equal('OTHER_SECRET' in invocation.env, false);
 });
 
@@ -89,11 +87,21 @@ test("staged jobs contain a complete versioned worker kit and executable accepta
   assert.equal(existsSync(join(staged.input, "acceptance.json")), true);
   assert.equal(existsSync(join(staged.input, "current-node", "node.json")), true);
   const order = JSON.parse(readFileSync(staged.workOrder, "utf8"));
-  assert.equal(order.profile.model, "gpt-5.6-terra");
+  assert.equal(order.profile.model, "Qwen4-35B-A3B");
   assert.equal(order.profile.cooperativeBudgetMs, 60 * 60 * 1000);
   assert.deepEqual(order.resourcePolicy, { knowledge: 'recommended', assets: 'recommended', code: 'recommended', packages: 'recommended' });
   assert.deepEqual(order.deferredCapabilities, { requiredWhenUsed: true, mechanisms: ['child_surface', 'ai_command'] });
   assert.match(order.outcome, /usable/);
+});
+
+test('identity work orders exclude the page implementation contract', () => {
+  const root = mkdtempSync(join(tmpdir(), 'vibeos-identity-'));
+  const worldRoot = join(root, 'world');
+  const identity = { ...task(join(worldRoot, 'apps', 'app-example')), capability: 'app:identity' };
+  const staged = createStagedJob(identity, { worldRoot, jobsRoot: join(root, 'jobs') });
+  const prompt = buildPrompt(identity, 'none', staged);
+  assert.match(prompt, /Do not add an entry, surface or page/);
+  assert.doesNotMatch(prompt, /input→action→observable-result loop/);
 });
 
 test('assembled worker prompt requires creator pages to produce observable results', () => {

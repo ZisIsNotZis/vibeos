@@ -1,5 +1,15 @@
 import { test, expect } from '@playwright/test';
 
+test.beforeEach(async ({ page }) => {
+  await page.route('https://fonts.googleapis.com/**', route => route.abort());
+});
+
+async function waitForWindow(page: import('@playwright/test').Page) {
+  await page.locator('.window.focused').evaluate(async element => {
+    await Promise.allSettled(element.getAnimations().map(animation => animation.finished));
+  });
+}
+
 test('boots into the desktop and opens the launcher', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: /open app launcher/i }).click();
@@ -43,6 +53,8 @@ test('settings changes persist through a websocket snapshot', async ({ page }) =
   await expect(page.locator('html')).toHaveCSS('--type-scale', '1.25');
   await page.getByRole('combobox', { name: 'Background mode' }).selectOption('fill');
   await expect(page.locator('.os')).toHaveAttribute('data-background-mode', 'fill');
+  await page.getByRole('combobox', { name: 'Display scale' }).selectOption('default');
+  await expect(page.locator('html')).toHaveAttribute('data-display-scale', 'default');
 });
 
 test('generation access controls are independent and keep the legacy search preset visible', async ({ page }) => {
@@ -76,33 +88,25 @@ test('generation settings explain effort levels and deferred capability reachabi
   await expect(page.getByText('never a dead button', { exact: false })).toBeVisible();
 });
 
-test('model prefix is separate from the model slider', async ({ page }) => {
+test('settings show the configured worker model', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: /open app launcher/i }).click();
   await page.getByRole('button', { name: 'Settings' }).click();
-  await expect(page.locator('.range-labels').first()).toContainText('gpt-5.6-');
-  await expect(page.locator('.range-labels').first()).not.toContainText('gh/');
-  const prefix = page.getByLabel('Use gh model prefix');
-  const initial = await prefix.isChecked();
-  await prefix.click();
-  await expect(prefix).toBeChecked({ checked: !initial });
-  await prefix.click();
-  await expect(prefix).toBeChecked({ checked: initial });
+  await expect(page.getByText('Qwen4-35B-A3B', { exact: true })).toBeVisible();
+  await expect(page.getByLabel('Use gh model prefix')).toHaveCount(0);
 });
 
 test('global command palette opens over a generated app', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: /open app launcher/i }).click();
   const sublime = page.getByRole('button', { name: 'Sublime Text', exact: true });
-  if (await sublime.count()) {
-    await sublime.click();
-    await expect(page.frameLocator('iframe[title="Sublime Text"]').getByLabel('Code editor')).toBeVisible();
-    await page.keyboard.press('Control+k');
-    await expect(page.getByLabel('Command palette')).toBeVisible();
-    await page.getByLabel('Command palette').fill('transform the selected text');
-    await page.getByLabel('Command palette').press('Enter');
-    await expect(page.getByLabel('Command palette')).not.toBeVisible();
-  }
+  await sublime.click();
+  await expect(page.frameLocator('iframe[title="Sublime Text"]').getByLabel('Code editor')).toBeVisible();
+  await page.keyboard.press('Control+k');
+  await expect(page.getByLabel('Command palette')).toBeVisible();
+  await page.getByLabel('Command palette').fill('transform the selected text');
+  await page.getByLabel('Command palette').press('Enter');
+  await expect(page.getByLabel('Command palette')).not.toBeVisible();
 });
 
 test('DOTA2 lobby enters a three-lane playable match with combat and HUD', async ({ page }) => {
@@ -112,6 +116,7 @@ test('DOTA2 lobby enters a three-lane playable match with combat and HUD', async
   await dota.click();
   const frame = page.frameLocator('iframe[title="DOTA2"]');
   await expect(frame.getByRole('button', { name: 'Start game' }).first()).toBeVisible();
+  await waitForWindow(page);
   await frame.locator('#start-game').click();
   await expect(frame.getByLabel('DOTA2 skirmish match')).toBeVisible();
   await expect(frame.getByLabel('Playable 3D battlefield')).toBeVisible();
@@ -142,7 +147,9 @@ test('keyboard shortcuts open and close global overlays', async ({ page }) => {
 });
 
 test('desktop command palette submits a world-scoped command', async ({ page }) => {
+  const socket = page.waitForEvent('websocket');
   await page.goto('/');
+  const connection = await socket;
   for (let attempt = 0; attempt < 12; attempt += 1) {
     const close = page.locator('.window:not(.window-closing) .close-control');
     if (await close.count() === 0) break;
@@ -154,7 +161,11 @@ test('desktop command palette submits a world-scoped command', async ({ page }) 
   const palette = page.getByLabel('Command palette');
   await expect(palette).toHaveAttribute('placeholder', 'Command the VibeOS desktop');
   await palette.fill('show me the desktop state');
+  const published = connection.waitForEvent('framereceived', {
+    predicate: frame => JSON.parse(String(frame.payload)).type === 'world_changed'
+  });
   await palette.press('Enter');
+  await published;
   await expect(palette).not.toBeVisible();
 });
 
@@ -211,6 +222,7 @@ test('Sublime creates a named file without browser dialogs', async ({ page }) =>
   await page.getByRole('button', { name: 'Sublime Text', exact: true }).click();
   const frame = page.frameLocator('iframe[title="Sublime Text"]');
   await expect(frame.locator('#newFile')).toBeEnabled();
+  await waitForWindow(page);
   await frame.locator('#newFile').click();
   const dialog = frame.getByRole('dialog');
   await expect(dialog).toBeVisible();
@@ -228,21 +240,25 @@ test('Sublime highlights Python, saves with Ctrl+S, and rejects invalid Python',
   await page.getByRole('button', { name: 'Sublime Text', exact: true }).click();
   const frame = page.frameLocator('iframe[title="Sublime Text"]');
   const editor = frame.getByLabel('Code editor');
+  await expect(frame.locator("#newFile")).toBeEnabled();
+  await waitForWindow(page);
   await frame.locator('#newFile').click();
   const name = frame.getByLabel('File name');
-  await name.fill('hello.py');
+  await name.fill('syntax-check.py');
   await name.press('Enter');
   await expect(frame.locator('#language')).toHaveText('Python');
   await editor.fill('def broken()');
   await expect(frame.locator('#highlight strong')).toContainText('def');
+  const download = page.waitForEvent('download', { predicate: item => item.suggestedFilename() === 'syntax-check.py' });
   await editor.press('Control+s');
-  await expect(frame.locator('#status')).toHaveText('Saved');
+  const { readFile } = await import('node:fs/promises');
+  expect(await readFile(await (await download).path(), 'utf8')).toBe('def broken()');
   await expect(frame.locator('.tab.active .dot')).toBeHidden();
   await frame.locator('#runBtn').click();
-  await expect(frame.locator('#status')).toHaveText('Python syntax error');
+  await expect(frame.locator('#runOutput')).toContainText('SyntaxError');
   await editor.fill('def good():\n  pass');
   await frame.locator('#runBtn').click();
-  await expect(frame.locator('#status')).toHaveText('Python checked successfully');
+  await expect(frame.locator('#runMeta')).toHaveText('Exit 0');
 });
 
 test('clicking an app frame raises its window', async ({ page }) => {
@@ -254,6 +270,13 @@ test('clicking an app frame raises its window', async ({ page }) => {
   await page.getByRole('button', { name: /open app launcher/i }).click();
   await page.getByRole('button', { name: 'Settings' }).click();
   await expect(sublimeWindow).not.toHaveClass(/focused/);
+  await waitForWindow(page);
+  const bar = page.locator('.window.focused .window-bar');
+  const bounds = (await bar.boundingBox())!;
+  await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + 12);
+  await page.mouse.down();
+  await page.mouse.move(1150, 540, { steps: 8 });
+  await page.mouse.up();
   await page.frameLocator('iframe[title="Sublime Text"]').getByLabel('Code editor').click();
   await expect(sublimeWindow).toHaveClass(/focused/);
 });
@@ -264,7 +287,11 @@ test('Sublime renders fenced Markdown without inline-code treatment', async ({ p
   await page.getByRole('button', { name: 'Sublime Text', exact: true }).click();
   const frame = page.frameLocator('iframe[title="Sublime Text"]');
   const editor = frame.getByLabel('Code editor');
+  await expect(frame.locator("#newFile")).toBeEnabled();
+  await expect(frame.locator('.sidebar .file[data-file="README.md"]')).toBeVisible();
+  await waitForWindow(page);
   await frame.locator('.sidebar .file[data-file="README.md"]').click();
+  await expect(frame.locator('#crumbFile')).toHaveText('README.md');
   await editor.fill('```py\ndef f(): pass\n```');
   await expect(frame.locator('#highlight .fence')).toHaveCount(2);
   await expect(frame.locator('#highlight')).toContainText('def f(): pass');

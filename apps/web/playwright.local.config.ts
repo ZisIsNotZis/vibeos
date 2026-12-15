@@ -17,14 +17,15 @@ export default defineConfig({
     baseURL: web,
     viewport: { width: 1280, height: 720 },
     serviceWorkers: 'block',
-    launchOptions: { executablePath },
+    launchOptions: executablePath ? { executablePath } : { channel: 'chromium' },
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
   },
   webServer: [
     {
       command: 'node scripts/start-e2e-server.mjs',
-      env: { VIBEOS_HOST: '127.0.0.1', VIBEOS_PORT: '39187' },
+      gracefulShutdown: { signal: 'SIGTERM', timeout: 5000 },
+      env: { VIBEOS_AGENT_MODE: 'deterministic', VIBEOS_HOST: '127.0.0.1', VIBEOS_PORT: '39187' },
       url: `${server}/health`,
       reuseExistingServer: false,
     },

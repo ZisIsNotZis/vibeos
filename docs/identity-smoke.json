@@ -1,0 +1,66 @@
+{
+  "input": {
+    "id": "app-tea-timer",
+    "name": "Tea Timer",
+    "description": "A local tea timer",
+    "icon": ""
+  },
+  "acceptance": [
+    "valid app-specific icon.svg",
+    "stable node identity"
+  ],
+  "runs": [
+    {
+      "contract": "combined page and identity instructions",
+      "capability": "app:identity",
+      "profile": {
+        "effort": "fast",
+        "model": "Qwen4-35B-A3B",
+        "reasoning": "low",
+        "repairBudget": 0
+      },
+      "state": "published",
+      "createdAt": "2026-12-15T12:18:04.392Z",
+      "updatedAt": "2026-12-15T12:19:31.493Z",
+      "files": [
+        "icon.svg",
+        "index.html",
+        "node.json",
+        "theme.css"
+      ],
+      "bytes": 5331,
+      "usage": {
+        "input_tokens": 287070,
+        "cached_input_tokens": 267206,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 4260,
+        "reasoning_output_tokens": 833
+      }
+    },
+    {
+      "contract": "identity only",
+      "capability": "app:identity",
+      "profile": {
+        "effort": "fast",
+        "model": "Qwen4-35B-A3B",
+        "reasoning": "low",
+        "repairBudget": 0
+      },
+      "state": "published",
+      "createdAt": "2026-12-15T12:21:46.904Z",
+      "updatedAt": "2026-12-15T12:22:21.952Z",
+      "files": [
+        "icon.svg",
+        "node.json"
+      ],
+      "bytes": 787,
+      "usage": {
+        "input_tokens": 89601,
+        "cached_input_tokens": 74408,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 834,
+        "reasoning_output_tokens": 49
+      }
+    }
+  ]
+}

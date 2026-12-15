@@ -1,3 +1,4 @@
+import { workerModel } from "@vibeos/shared";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { PointerEvent } from "react";
 import { createRoot } from "react-dom/client";
@@ -1290,7 +1291,7 @@ function SettingsView({
   snapshot: RuntimeSnapshot;
   onAction: (intent: RuntimeIntent) => void;
 }) {
-  const model = ["luna", "terra", "sol"] as const;
+
   const reasoning = [
     "none",
     "low",
@@ -1354,9 +1355,9 @@ function SettingsView({
   ) => onAction({ type: "set_appearance", key, value } as RuntimeIntent);
   const updateGenerationAccess = (key: keyof GenerationAccess, value: GenerationAccessLevel) =>
     onAction({
-      type: "set_setting",
-      key: "generationAccess",
-      value: { ...generationAccess, [key]: value },
+      type: "set_generation_access",
+      resource: key,
+      value,
     });
   const durationControl = (
     <>
@@ -1403,41 +1404,7 @@ function SettingsView({
             <h2>Generation</h2>
             <p>Choose how new pages and applications are prepared.</p>
             <h3>Model</h3>
-            <input
-              aria-label="Model"
-              type="range"
-              min="0"
-              max="2"
-              value={model.indexOf(snapshot.settings.model)}
-              onChange={(e) =>
-                onAction({
-                  type: "set_setting",
-                  key: "model",
-                  value: model[Number(e.target.value)],
-                })
-              }
-            />
-            <div className="range-labels">
-              {model.map((x) => (
-                <span key={x}>gpt-5.6-{x}</span>
-              ))}
-            </div>
-            <strong>gpt-5.6-{snapshot.settings.model}</strong>
-            <label className="setting-toggle">
-              <input
-                aria-label="Use gh model prefix"
-                type="checkbox"
-                checked={snapshot.settings.useGhPrefix}
-                onChange={(event) =>
-                  onAction({
-                    type: "set_setting",
-                    key: "useGhPrefix",
-                    value: event.target.checked,
-                  })
-                }
-              />{" "}
-              Use <code>gh/</code> model prefix
-            </label>
+            <strong>{workerModel}</strong>
             <h3>Reasoning</h3>
             <input
               aria-label="Reasoning"
@@ -2132,7 +2099,9 @@ function reduce(
     return {
       ...snapshot,
       windows: [
-        ...snapshot.windows.filter((w) => w.id !== event.window.id),
+        ...snapshot.windows
+          .filter((w) => w.id !== event.window.id)
+          .map((w) => event.window.focused && w.focused ? { ...w, focused: false } : w),
         event.window,
       ],
     };
