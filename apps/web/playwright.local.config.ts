@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { defineConfig, devices } from '@playwright/test';
 
 const server = 'http://127.0.0.1:39187';
@@ -31,7 +32,7 @@ export default defineConfig({
     },
     {
       command: 'npm run dev -- --host 127.0.0.1 --port 35173 --strictPort',
-      env: { VITE_VIBEOS_HTTP: server, VITE_VIBEOS_SOCKET: 'ws://127.0.0.1:39187' },
+      env: { VITE_DESKTOP_INTRO: readFileSync(new URL('../../world/templates/journal/intro.json', import.meta.url), 'utf8'), VITE_VIBEOS_HTTP: server, VITE_VIBEOS_SOCKET: 'ws://127.0.0.1:39187' },
       url: web,
       reuseExistingServer: false,
     },

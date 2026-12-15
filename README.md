@@ -4,42 +4,24 @@
 
 # VibeOS
 
-Experimental local runtime · [Acceptance dashboard](docs/dashboard.html) (open locally in a browser)
+VibeOS is an experimental browser desktop. Try opening an app that doesn't exist yet. The desktop fills in missing pages on first use and keeps them with their data on disk.
 
-[Offline walkthrough and acceptance guide](docs/local-browser-demo.md)
+[Watch Orbit](docs/orbit.mp4) · [Offline dashboard](docs/dashboard.html) · [Acceptance notes](STATUS.md)
 
-### A browser-hosted operating system that grows on demand
+![Three notes form a constellation over Nysa](docs/screenshots/orbit-journal.jpg)
 
-**VibeOS runs a desktop in a browser tab and writes the software it is missing: open an app, a page, or a child window of an app that does not exist yet, and a scoped Codex worker generates it — validated, published into `world/`, and resumed where your original action left off.**
+## Try Orbit
 
-![VibeOS desktop](docs/screenshots/desktop.png)
-
-*The desktop, launcher, settings and generated apps, all rendered in one browser tab — screenshots committed under [`docs/screenshots/`](docs/screenshots/).*
-
-## Quick start
-
-Requirements: Node.js 22.19+, npm, and a `codex` CLI/provider on `PATH` (override the binary with `CODEX_BIN`) for live generation. Without a provider you can still browse the apps committed under `world/apps/`.
-
-Live generation uses the private Responses service. Supply the token via the server environment variable `VIBEOS_MODEL_TOKEN` or a private `~/.config/vibeos/model-token` file. See [network and recovery limits](docs/project-status.md).
+With Node.js 22.19+ and npm, run from the repository root
 
 ```bash
 npm ci
-npm run build
-npm run dev
+npm run demo
 ```
 
-`npm run dev` starts both workspaces. Open the Vite URL (default `http://localhost:5173`); the runtime listens on `ws://localhost:8787` and answers `/health` with `{"ok":true}`. Click any icon — desktop, launcher, and every app you open come from the world tree.
+Open http://127.0.0.1:35173 in a desktop browser. Enter a new name like Nysa, press Enter, then choose Install and Open. Write a line and click Save note. Add two more with New note, click a star to revisit it, then export a Postcard.
 
-Verify the build without a provider. Chromium and Python 3 are needed for browser checks. Stop the dev servers first so ports 5173 and 8787 are free.
-
-```bash
-npx playwright install --no-shell chromium
-npm run build
-npm test                                   # build + unit tests for the server runtime
-npm run e2e --workspace @vibeos/web        # Playwright (Chromium) against a deterministic agent
-```
-
-Browser checks use an isolated world and a fixed-output worker without contacting a model.
+After installation the demo runs locally without an account. Each new name seeds a different sky in the same journal template. For live model generation, read the [provider setup](docs/project-status.md), then run `npm run build` and `npm run dev`. See the [demo guide](docs/local-browser-demo.md) for storage and testing.
 
 ## What it can do now
 
@@ -49,7 +31,7 @@ Browser checks use an isolated world and a fixed-output worker without contactin
 - **Containment and evidence** — generated frames run at an opaque origin behind a channel-bound bridge; storage is namespaced per node; job records keep transitions, events, validation, screenshots and repairs under the ignored `world/.jobs/`.
 - **A capability bridge, not a script tag** — generated pages call `window.vibeOS` for navigation, state read/write, patch-based state updates with revisions, notifications, `ai.command` (scoped to an app, its descendants, or the whole world) and `process.run`.
 - **An assistant with real context** — window screenshots, recent operations and node identity are handed to the agent, and the agent can ask structured or free-text questions back.
-- **Thirty-nine world nodes shipped** — 3D model and CAD editors, MIDI and music studios, games (CS 1.6, DotA 2, Warcraft III, Minesweeper, FreeCell, Tetris…), browsers with child sites, phone and Android simulators, office and code editors.
+- **Thirty-nine top-level app directories shipped** — 3D model and CAD editors, MIDI and music studios, games (CS 1.6, DotA 2, Warcraft III, Minesweeper, FreeCell, Tetris…), browsers with child sites, phone and Android simulators, office and code editors.
 - **Input and appearance** — a bundled Pinyin input method, light/dark/desert appearance modes, dock placement, UI and mono typefaces, five display scales, and the active model and reasoning/effort/search controls surfaced in the OS settings app.
 
 ## Architecture
@@ -81,7 +63,7 @@ npm install                 # root workspace install (apps/*, packages/*)
 npm run dev                 # server (tsx watch) + web (vite) together
 npm test                    # server: tsc -b, then node --test on dist/*.test.js
 npm run build               # tsc -b + vite build for every workspace
-npm run e2e --workspace @vibeos/web   # Playwright, Chromium, deterministic agent
+npm run e2e   # Playwright, Chromium, deterministic agent
 ```
 
 | Variable | Default | Effect |
@@ -108,7 +90,7 @@ Issues and focused pull requests are welcome. Keep core generic, put app-specifi
 - Generation harness: scoped work orders, isolated workers, structured handoff, validation, bounded repair, transactional publication, job evidence.
 - Bridge transport with patch validation, revisions, subscriptions and refresh notifications.
 - Deterministic unit and browser test paths, plus a claims ledger that maps each paper claim to source evidence.
-- Thirty-nine committed world nodes and a screenshot set for them.
+- Thirty-nine committed top-level app directories and a screenshot set for them.
 
 **Planned (deferred, not guaranteed)**
 

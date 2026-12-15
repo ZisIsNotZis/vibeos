@@ -10,6 +10,15 @@ async function waitForWindow(page: import('@playwright/test').Page) {
   });
 }
 
+// The child DOM can be ready before Chromium routes pointer events into
+// its surface. Verify the first pointer move reaches the target before clicking.
+async function pointAt(target: import('@playwright/test').Locator) {
+  await expect.poll(async () => {
+    await target.hover();
+    return target.evaluate(element => element.matches(':hover'));
+  }).toBe(true);
+}
+
 test('boots into the desktop and opens the launcher', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: /open app launcher/i }).click();
@@ -212,6 +221,9 @@ test('generated apps can use the core context menu primitive', async ({ page }) 
   await page.getByRole('button', { name: 'Sublime Text', exact: true }).click();
   const file = page.frameLocator('iframe[title="Sublime Text"]').locator('.sidebar .file[data-file="app.js"]');
   await expect(file).toBeVisible();
+  await expect(page.frameLocator('iframe[title="Sublime Text"]').locator('#newFile')).toBeEnabled();
+  await waitForWindow(page);
+  await pointAt(file);
   await file.click({ button: 'right' });
   await expect(page.getByRole('menuitem', { name: 'Rename…' })).toBeVisible();
 });
@@ -223,6 +235,7 @@ test('Sublime creates a named file without browser dialogs', async ({ page }) =>
   const frame = page.frameLocator('iframe[title="Sublime Text"]');
   await expect(frame.locator('#newFile')).toBeEnabled();
   await waitForWindow(page);
+  await pointAt(frame.locator('#newFile'));
   await frame.locator('#newFile').click();
   const dialog = frame.getByRole('dialog');
   await expect(dialog).toBeVisible();
@@ -242,6 +255,7 @@ test('Sublime highlights Python, saves with Ctrl+S, and rejects invalid Python',
   const editor = frame.getByLabel('Code editor');
   await expect(frame.locator("#newFile")).toBeEnabled();
   await waitForWindow(page);
+  await pointAt(frame.locator('#newFile'));
   await frame.locator('#newFile').click();
   const name = frame.getByLabel('File name');
   await name.fill('syntax-check.py');
@@ -290,6 +304,7 @@ test('Sublime renders fenced Markdown without inline-code treatment', async ({ p
   await expect(frame.locator("#newFile")).toBeEnabled();
   await expect(frame.locator('.sidebar .file[data-file="README.md"]')).toBeVisible();
   await waitForWindow(page);
+  await pointAt(frame.locator('.sidebar .file[data-file="README.md"]'));
   await frame.locator('.sidebar .file[data-file="README.md"]').click();
   await expect(frame.locator('#crumbFile')).toHaveText('README.md');
   await editor.fill('```py\ndef f(): pass\n```');

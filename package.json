@@ -9,10 +9,11 @@
     "packages/*"
   ],
   "scripts": {
+    "demo": "npm run build --workspace @vibeos/server && node scripts/demo.mjs",
     "dev": "concurrently \"npm run dev --workspace @vibeos/server\" \"npm run dev --workspace @vibeos/web\"",
     "build": "npm run build --workspaces",
     "test": "npm run test --workspace @vibeos/server",
-    "e2e": "npm run e2e --workspace @vibeos/web"
+    "e2e": "npm run e2e --workspace @vibeos/web && playwright test --config apps/web/playwright.local.config.ts"
   },
   "devDependencies": {
     "@types/react": "^19.2.18",

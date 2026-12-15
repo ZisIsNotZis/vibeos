@@ -14,7 +14,7 @@ async function closeAllWindows(page: import('@playwright/test').Page) {
 }
 test.describe('offline desktop @local-browser', () => {
   test.beforeEach(async ({ page, baseURL }) => {
-    // The shell imports a public font; this slice deliberately uses local fallback fonts.
+    // Keep this demo reproducible without network access.
     const web = new URL(baseURL!);
     const localOrigins = new Set([web.origin, 'http://localhost:8787', `http://127.0.0.1:${web.port === '35173' ? '39187' : '8787'}`]);
     await page.route(/^https?:/, (route) => localOrigins.has(new URL(route.request().url()).origin)
@@ -60,6 +60,56 @@ test.describe('offline desktop @local-browser', () => {
     await page.getByRole('button', { name: app, exact: true }).click();
     await expect(notes).toHaveValue('Edited and saved after refresh.');
     await page.screenshot({ path: testInfo.outputPath('02-notebook-restored.png'), animations: 'disabled' });
+  });
+
+  test('a named world remembers its stars, exports a postcard and keeps a second world separate', async ({ page }) => {
+    const install = async (name: string) => {
+      await page.getByLabel('App name', { exact: true }).fill(name);
+      await page.getByLabel('App name', { exact: true }).press('Enter');
+      const shop = page.getByRole('article', { name: 'App Shop' });
+      await expect(shop.getByLabel('Search apps')).toHaveValue(name);
+      await shop.getByRole('button', { name: 'Install', exact: true }).click();
+      await shop.getByRole('button', { name: 'Open ' + name }).click();
+      const frame = page.getByRole('article', { name, exact: true }).frameLocator('iframe');
+      await expect(frame.getByLabel('Notes', { exact: true })).toBeEditable();
+      return frame;
+    };
+
+    await expect(page.getByRole('heading', { name: 'Name a planet.' })).toBeVisible();
+    const journal = await install('鲸落');
+    const note = journal.getByLabel('Notes', { exact: true });
+    const serial = await journal.locator('#serial').innerText();
+    await note.fill('First light');
+    await journal.getByRole('button', { name: 'Save note' }).click();
+    await expect(journal.getByRole('status')).toHaveText('Note saved.');
+    await journal.getByRole('button', { name: 'New note' }).click();
+    await note.fill('第二颗星');
+    await journal.getByRole('button', { name: 'Save note' }).click();
+    await expect(journal.getByText('2 stars')).toBeVisible();
+    await page.reload();
+    await expect(note).toHaveValue('第二颗星');
+    await note.fill('draft');
+    await journal.getByRole('button', { name: 'Read note 1' }).click();
+    await journal.getByRole('button', { name: 'Keep editing' }).click();
+    await expect(note).toHaveValue('draft');
+    await journal.getByRole('button', { name: 'Read note 1' }).click();
+    await journal.getByRole('button', { name: 'Discard', exact: true }).click();
+    await expect(note).toHaveValue('First light');
+    const download = page.waitForEvent('download');
+    await journal.getByRole('button', { name: /Postcard/ }).click();
+    const file = await download;
+    expect(file.suggestedFilename()).toMatch(/^Orbit-[0-9A-F]{8}-1\.png$/);
+    const { readFile } = await import('node:fs/promises');
+    const png = await readFile(await file.path());
+    expect(png.subarray(1,4).toString()).toBe('PNG');
+    expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1000,1260]);
+    await closeAllWindows(page);
+    await page.setViewportSize({ width: 390, height: 844 });
+    const other = await install('星海');
+    await expect(other.locator('#serial')).not.toHaveText(serial);
+    await expect(other.getByLabel('Notes', { exact: true })).toHaveValue('');
+    await expect(other.getByText('No stars yet')).toBeInViewport();
+    await expect(other.getByRole('button', { name: 'Save note' })).toBeInViewport();
   });
 
   test('Settings changes execution sliders using current values', async ({ page }) => {

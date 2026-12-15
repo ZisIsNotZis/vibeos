@@ -6,17 +6,18 @@
 </style>
 <main>
 <header><b>VibeOS　<small>0.1.0</small></b><nav><a href="#path">运行原理</a><a href="#checks">验收证据</a><a href="#limits">下一步</a></nav></header>
-<section class="hero"><div><em>2026-12-15 · 本地实验</em><h1>应用还不存在，<br>也能先打开吗？</h1><p>如果桌面能在第一次使用时补齐缺失的软件，用户就能从刚才的操作继续。VibeOS 在浏览器里验证这个想法。生成的页面保存在本地，下次打开可以直接使用。</p></div>
-<figure><a href="screenshots/desktop.png"><img src="screenshots/desktop.png" alt="浏览器桌面上的应用窗口与底部程序坞"></a><figcaption>仓库收录的桌面示例 · 点击查看原图</figcaption></figure></section>
+<section class="hero"><div><em>2026-12-16 · ORBIT / 离线体验</em><h1>给星球起个名字，<br>写下第一颗星。</h1><p>VibeOS 探索一个想法：如果桌面能在第一次打开应用时才补齐页面，下次还能接着用吗？Orbit 让你在半分钟里看到这个过程。</p><p><a href="local-browser-demo.md">运行指南</a>　<a href="orbit.mp4">打开 23 秒实录 ↗</a></p></div>
+<figure><video controls playsinline preload="metadata" style="width:100%;display:block;border-radius:16px" poster="screenshots/orbit-home.jpg" src="orbit.mp4"></video><figcaption>从空桌面到一张明信片 · Chromium 实录</figcaption></figure></section>
+<section class="grid"><a href="screenshots/orbit-journal.jpg"><img style="width:100%" src="screenshots/orbit-journal.jpg" alt="Nysa 星球上空的三条笔记"></a><div><h2>把三句话连成星座</h2><p>安装依赖后运行 <code>npm run demo</code>，打开 127.0.0.1:35173。输入 Nysa，回车后选 Install、Open。保存一句话，用 New note 再写两条，点星星回读，或用 Postcard 导出图片。</p><p>换个名字，星球的纹理和色调也会变化。离线版使用同一个手记模板，画面由本地算法绘制。笔记以明文保存在 <code>.tmp/orbit</code>，重开可以继续。</p></div></section>
 <section id="path"><h2>从一次点击到可复用的页面</h2>
 <p>“世界树”把应用、子页面和数据放在各自的目录里。已有页面直接加载，只有缺失的节点才需要走完整流程。</p>
 <ol class="flow"><li><b>01　查找 →</b>桌面记录要打开的节点、路径和原操作。</li><li><b>02　生成 →</b>工作器在暂存目录里写候选文件，交回结构化结果。</li><li><b>03　校验 →</b>检查文件和入口。拒绝不合格产物，发布后加载失败则回滚。</li><li><b>04　继续</b>运行时重新加载节点，原窗口显示页面。应用自己处理本地交互。</li></ol>
 <p>这个分界让桌面无需理解每个应用的命令。更换应用只需更换它的内容，窗口、存储和消息桥仍然通用。</p></section>
 <section id="checks"><h2>本轮验证了什么</h2>
-<div class="metrics"><div><b>79 / 79</b>服务端用例通过</div><div><b>25 / 25</b>Chromium 功能检查</div><div><b>已响应</b>主地址 · 实时模型</div><div class="warn"><b>连接被拒</b>备用地址 · 本机探测</div></div>
-<div class="grid"><div><h3>证据需要分开看</h3><p>构建通过。服务测试覆盖候选校验、数据保留和发布回滚。Chromium 在两个独立临时世界中连续通过全部功能检查。固定工作器验证了安装前文件缺失、首次打开后页面可见、关闭重开复用已发布文件。另有 3 个文档截图任务按配置跳过。</p><p>主地址只列出 Qwen4-35B-A3B。Codex 通过本机中继完成两次真实安装任务。设置页显示实际模型，连续修改资源权限也能分别保存。</p></div>
+<div class="metrics"><div><b>82 / 82</b>服务端用例通过</div><div><b>27 / 27</b>Chromium 功能检查</div><div><b>3 条笔记</b>实录中关闭重开后保留</div><div><b>0 次</b>演示所需模型调用</div></div>
+<div class="grid"><div><h3>证据需要分开看</h3><p>构建通过。服务测试覆盖候选校验、数据保留和发布回滚。浏览器检查覆盖桌面操作、中文命名、窄屏手记和明信片下载。固定工作器验证了安装前文件缺失、首次打开后页面可见、关闭重开复用已发布文件。另有 3 个文档截图任务按配置跳过。</p><p>此前的联网检查中，主地址只列出 Qwen4-35B-A3B。Codex 通过本机中继完成两次真实安装任务。设置页显示实际模型，连续修改资源权限也能分别保存。</p></div>
 <div><h3>网络中断时会怎样</h3><p>本地测试依次模拟断连、服务忙和恢复。中继轮换地址，每轮失败后随机等待，最长 60 秒。三次尝试保留同一请求标识，认证失败立即返回。</p><p>两个地址通往同一服务器，不能抵御整机故障。上游是否按标识去重尚未验证。已开始传输的响应不会自动重放。</p></div></div>
-<h3>一次安装，为什么写了四个文件？</h3>
+<h3>历史实验 · 一次安装，为什么写了四个文件？</h3>
 <p>我们给真实模型两次相同的 Tea Timer 安装任务。安装只需建立应用身份，页面留到首次打开时生成。第一版工单同时要求完成页面交互，模型提前写出了计时器。</p>
 <div class="grid"><div><b>原工单 · 4 个文件</b><div style="background:#a45622;height:10px;margin:8px 0"></div>节点清单、图标、HTML 和样式表<br><small>约 87 秒 · 输出 4,260 个 token</small></div><div><b>分离安装指令后 · 2 个文件</b><div style="background:#087361;width:50%;height:10px;margin:8px 0"></div>节点清单和图标<br><small>约 35 秒 · 输出 834 个 token</small></div></div>
 <p>两次都通过了文件校验。用 Chromium 检查首轮页面时，倒计时从 2:00 走到 1:59，切换预设后计时已停，按钮仍写着 Pause。文件合格无法保证页面状态和操作提示一致。</p>
@@ -25,5 +26,5 @@
 <div class="grid"><figure><img src="screenshots/model-before.png" alt="旧版本提供三个模型档位和前缀选项"><figcaption>此前可选的三个名称都未出现在服务的模型列表中。</figcaption></figure><figure><img src="screenshots/model-current.png" alt="当前版本显示 Qwen4-35B-A3B 和推理选项"><figcaption>现在显示工作器实际请求的模型。推理等级是否生效还取决于服务支持。</figcaption></figure></div></details>
 <details><summary>复核方法与源码</summary><p>在仓库根目录运行 <code>npm ci</code>、<code>npx playwright install --no-shell chromium</code>，再依次执行 <code>npm run build</code>、<code>npm test</code>、<code>npm run e2e</code>。浏览器测试使用独立的临时世界。</p>
 <a href="../apps/server/src/model-relay.test.ts">网络故障用例</a> · <a href="../apps/web/tests/os.spec.ts">应用安装用例</a> · <a href="../apps/web/e2e/os.spec.ts">桌面交互用例</a></details></section>
-<section id="limits" class="grid"><div><h2>下一步的判断依据</h2><p>若要评估实时生成能力，先用同一份小任务对照固定工作器和真实模型，分别记录产物是否合格、能否完成操作和重开后能否继续。一次连通性检查无法回答这些问题。</p></div><div><h3>投入与协作</h3><p>本轮约 18 分钟，集中在本地构建、浏览器验收和双地址接入。使用一台开发机，完成连通性探测和两次真实安装，未进行批量评测。暂不需要用户介入。</p><p>仅适合可信的本地实验。任务记录可供诊断。进程重启后不会自动续跑，尚无生产级隔离。</p></div></section>
+<section id="limits" class="grid"><div><h2>下一步的判断依据</h2><p>若要评估实时生成能力，先用同一份小任务对照固定工作器和真实模型，分别记录产物是否合格、能否完成操作和重开后能否继续。一次连通性检查无法回答这些问题。</p></div><div><h3>投入与协作</h3><p>本轮在一台开发机上完成桌面、手记和离线演示验收，约 20 分钟。保留此前的两次真实安装记录，本轮未调用模型。暂不需要用户介入。</p><p>仅适合可信的本地实验。任务记录可供诊断。进程重启后不会自动续跑，尚无生产级隔离。</p></div></section>
 <footer><small>静态快照 · 随验收结果更新</small><nav><a href="../README.zh-CN.md">启动指南</a><a href="vibeos-design.md">设计</a><a href="../papers/CLAIMS.md">历史证据</a></nav></footer></main></html>

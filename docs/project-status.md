@@ -4,6 +4,8 @@ The [acceptance dashboard](dashboard.html) is the current snapshot. The
 [claims ledger](../papers/CLAIMS.md) describes earlier revisions. The
 September 2026 milestone predates the current provider and browser checks.
 
+For the [Orbit demo](local-browser-demo.md), use `npm run demo` after `npm ci`. It uses a local template and a separate world. The following provider settings apply to live generation only.
+
 ## Live generation
 
 Run the server on a trusted machine and network. Set `VIBEOS_MODEL_TOKEN`

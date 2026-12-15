@@ -4,42 +4,24 @@
 
 # VibeOS
 
-实验性本地运行时 · [中文验收看板](docs/dashboard.html)（下载仓库后用浏览器打开）
+VibeOS 是一个实验性的浏览器桌面。试着打开一个还不存在的应用，桌面会在第一次使用时补齐它，把页面和数据留在本地。
 
-[本地离线演示与验收步骤](docs/local-browser-demo.md)
+[看 Orbit 实录](docs/orbit.mp4) · [离线看板](docs/dashboard.html) · [验收记录](STATUS.md)
 
-### 一个跑在浏览器里、按需生长的操作系统
+![Nysa 的三条笔记连成星座](docs/screenshots/orbit-journal.jpg)
 
-**VibeOS 在一个浏览器标签页里运行一整套桌面，并且会自己把缺失的软件写出来：打开一个还不存在的应用、页面或子窗口，一个受限的 Codex 工作器就会把它生成出来——经过校验、发布到 `world/`，然后从你原来的那一步操作继续。**
+## 试玩 Orbit
 
-![VibeOS 桌面](docs/screenshots/desktop.png)
-
-*桌面、启动器、设置和生成出来的应用，全都渲染在同一个浏览器标签页里——截图已提交在 [`docs/screenshots/`](docs/screenshots/)。*
-
-## 快速开始
-
-前置条件：Node.js 22.19+、npm，以及一个在 `PATH` 上的 `codex` CLI/提供方（可用 `CODEX_BIN` 指定其它可执行文件），用于实时生成。没有提供方也能浏览已经提交在 `world/apps/` 下的应用。
-
-实时生成使用内网 Responses 服务。通过服务端环境变量 `VIBEOS_MODEL_TOKEN` 或仅当前用户可读的 `~/.config/vibeos/model-token` 提供令牌。请先阅读[网络与恢复边界](docs/project-status.md)。
+使用 Node.js 22.19+ 和 npm，在仓库根目录执行
 
 ```bash
 npm ci
-npm run build
-npm run dev
+npm run demo
 ```
 
-`npm run dev` 会同时启动两个 workspace。打开 Vite 输出的地址（默认 `http://localhost:5173`）；运行时监听 `ws://localhost:8787`，`/health` 返回 `{"ok":true}`。点任意图标——桌面、启动器、以及你打开的每个应用都来自世界树。
+在电脑浏览器打开 http://127.0.0.1:35173 ，输入新名字（例如 Nysa），按回车，依次点击 Install 和 Open。写一句话，点 Save note。用 New note 再写两条，点星星回看，点 Postcard 导出明信片。
 
-浏览器验收需要 Chromium 和 Python 3。先停止开发服务以释放 5173 和 8787 端口，验证过程无需模型。
-
-```bash
-npx playwright install --no-shell chromium
-npm run build
-npm test                                   # 构建并运行 server 运行时的单元测试
-npm run e2e --workspace @vibeos/web        # Playwright（Chromium），对着确定性 agent 跑
-```
-
-浏览器验收使用临时世界和固定输出的工作器，不调用模型。
+安装依赖后即可本地试玩，无需账号。每个新名字都使用同一份星球手记模板，名字决定星球外观。真实模型生成请先阅读[运行说明](docs/project-status.md)，再执行 `npm run build` 和 `npm run dev`。详细步骤见[演示指南](docs/local-browser-demo.md)。
 
 ## 现在能做什么
 
@@ -49,7 +31,7 @@ npm run e2e --workspace @vibeos/web        # Playwright（Chromium），对着�
 - **隔离与证据**——生成的页面运行在不透明源（opaque origin）上，只能走与通道绑定的桥接；存储按节点分命名空间；作业记录把状态转移、事件、校验、截图和修复证据留在被忽略的 `world/.jobs/` 下。
 - **是能力桥，不是脚本标签**——生成的页面通过 `window.vibeOS` 发起导航、状态读写、带版本号的补丁式状态更新、通知、`ai.command`（作用域可为本应用、其后代或整个世界）以及 `process.run`。
 - **有真实上下文的助理**——窗口截图、最近操作和节点身份会被交给 agent，agent 也能以结构化选项或自由文本的方式反问用户。
-- **随仓库提供 39 个世界节点**——3D 建模与 CAD 编辑器、MIDI 与音乐工作站、游戏（CS 1.6、Dota 2、魔兽争霸 III、扫雷、空当接龙、俄罗斯方块……）、带子站点的浏览器、手机与安卓模拟器、办公与代码编辑器。
+- **随仓库提供 39 个顶层应用目录**——3D 建模与 CAD 编辑器、MIDI 与音乐工作站、游戏（CS 1.6、Dota 2、魔兽争霸 III、扫雷、空当接龙、俄罗斯方块……）、带子站点的浏览器、手机与安卓模拟器、办公与代码编辑器。
 - **输入与外观**——内置拼音输入法，浅色/深色/沙漠三种外观模式，dock 位置、界面与等宽字体、五档显示缩放，以及在“设置”里暴露的当前模型名称与推理、投入、搜索设置。
 
 ## 架构
@@ -81,7 +63,7 @@ npm install                 # 根 workspace 安装（apps/*、packages/*）
 npm run dev                 # 同时启动 server（tsx watch）与 web（vite）
 npm test                    # server：tsc -b，再对 dist/*.test.js 跑 node --test
 npm run build               # 每个 workspace 的 tsc -b + vite build
-npm run e2e --workspace @vibeos/web   # Playwright + Chromium，确定性 agent
+npm run e2e   # Playwright + Chromium，确定性 agent
 ```
 
 | 环境变量 | 默认值 | 作用 |
@@ -108,7 +90,7 @@ npm run e2e --workspace @vibeos/web   # Playwright + Chromium，确定性 agent
 - 生成 harness：带作用域的工单、隔离工作器、结构化交接、校验、有限次修复、事务性发布、作业证据。
 - 桥接传输：补丁校验、版本号、订阅与刷新通知。
 - 确定性的单元测试与浏览器测试入口，以及一份把每条论文主张映射到源码证据的主张台账。
-- 随仓库提供的 39 个世界节点及其截图集。
+- 随仓库提供的 39 个顶层应用目录及其截图集。
 
 **计划中（已推迟，不构成承诺）**
 

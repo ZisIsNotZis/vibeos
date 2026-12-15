@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{title}}</title>
+<style>
+*{box-sizing:border-box}
+:root{--paper:#131827;--ink:#f5f5f5;--muted:#a3b0c9;--line:#323b50;--field:#0d1220;--accent:#ffcea1;color-scheme:dark}
+:root[data-theme=light]{--paper:#f6f8fc;--ink:#152237;--muted:#52647b;--line:#cdd6e4;--field:white;--accent:#91dbd9;color-scheme:light}
+:root[data-theme=desert]{--paper:#fcf0dc;--ink:#35251c;--muted:#74533d;--line:#dfc7a6;--field:#fffaf1;--accent:#ffc183;color-scheme:light}
+body{margin:0;background:var(--paper);color:var(--ink)}
+main{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(290px,1fr);min-height:100vh}
+.sky{position:relative;overflow:hidden;background:#060a19;color:white;min-height:380px;isolation:isolate}
+.scene{position:absolute;inset:0;margin:auto;width:min(100%,90vh);aspect-ratio:1;min-width:260px}
+canvas,.orbit{position:absolute;inset:0;width:100%;height:100%}
+.sky:after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at center,transparent 57%,#060a1977 88%);pointer-events:none}
+.sky:before{content:"";position:absolute;inset:0;background:linear-gradient(transparent 68%,#050914);z-index:1;pointer-events:none}
+.coords,.legend{position:absolute;left:7%;right:7%;z-index:2;display:flex;justify-content:space-between;align-items:center}
+.coords{top:4%;color:#c9dae9;font:11px var(--vibe-font-mono,monospace);letter-spacing:.09em}
+.legend{bottom:4%;gap:12px;font-size:12px;color:#dfe5fa}
+.orbit{pointer-events:none}
+.orbit polyline{stroke:#ffdea188;stroke-width:.24;fill:none}
+.orbit circle{stroke:#ffe5c174;stroke-width:.22;stroke-dasharray:.6 1;fill:none}
+.star{position:absolute;transform:translate(-50%,-50%);width:29px;height:29px;border:0;border-radius:50%;background:transparent;color:white;z-index:3;display:grid;place-items:center;padding:0}
+.star::before{content:"";width:8px;height:8px;background:#fff8e8;box-shadow:0 0 12px 4px #ffd38c99;border-radius:50%}
+.star:hover,.star[aria-pressed=true]{outline:1px solid #ffe0ae;background:#ffe0ae22}
+.star[aria-pressed=true]::before{background:#ffe0ae;animation:shine .65s ease-out}
+@keyframes shine{from{box-shadow:0 0 42px 21px #ffe3ae}to{box-shadow:0 0 12px 4px #ffd38c99}}
+button,textarea,select{font:inherit;color:inherit}
+button,select{cursor:pointer}
+button:disabled{opacity:.52;cursor:default}
+button:focus-visible,textarea:focus,select:focus-visible{outline:2px solid #64b9dc;outline-offset:3px}
+button{padding:9px 14px;border:1px solid var(--line);border-radius:9px;background:none;font-size:13px;font-weight:600}
+button:not(:disabled):hover{filter:brightness(1.1);border-color:currentColor}
+#export{color:#fff;border-color:#fff4;background:#141b2bcc}
+form{align-self:center;padding:clamp(20px,4vw,48px);width:100%;max-width:640px;justify-self:center}
+.caption{font:600 10px var(--vibe-font-mono,monospace);letter-spacing:.16em;text-transform:uppercase;color:var(--muted)}
+h1{font-size:clamp(26px,4.5vw,48px);line-height:1.06;letter-spacing:-.04em;overflow-wrap:anywhere;margin:11px 0 18px;text-wrap:balance}
+.row,.actions{display:flex;gap:10px;align-items:center;justify-content:space-between}
+.row{margin-bottom:10px}
+select{padding:5px 4px;background:var(--paper);border:0;border-bottom:1px solid var(--line);font-size:13px;min-width:0}
+#new{padding:5px 9px;font-size:12px;white-space:nowrap}
+textarea{display:block;width:100%;border:1px solid var(--line);border-radius:12px;resize:vertical;background:var(--field);min-height:82px;height:clamp(98px,29vh,270px);padding:14px;line-height:1.55}
+textarea::placeholder{color:var(--muted)}
+.actions{margin-top:12px}
+#save{background:var(--accent);color:#182235;border-color:transparent;white-space:nowrap}
+[role=status],.hint{font-size:12px;color:var(--muted);line-height:1.45;margin:0}
+.hint{border-top:1px solid var(--line);padding-top:12px;margin-top:18px}
+@media(max-width:620px){main{display:block}.sky{min-height:320px;height:43vh}.scene{width:min(100%,43vh)}.coords{top:4%}.legend{bottom:4%}form{padding:14px 20px 24px}textarea{height:108px}h1{margin:8px 0 12px}.hint{margin-top:12px;padding-top:8px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+dialog{background:#141b2b;color:white;border:1px solid #fff4;border-radius:15px;padding:22px}
+dialog::backdrop{background:#060c19b3}
+dialog button{margin:12px 4px 0}
+</style>
+</head>
+<body>
+<main>
+<section class="sky" aria-label="Star map">
+  <div class="coords"><span>✧　ORBIT</span><span id="serial"></span></div>
+  <div class="scene">
+    <canvas width="1000" height="1000" aria-hidden="true"></canvas>
+    <svg class="orbit" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="45" r="35"/><polyline id="trail"/></svg>
+    <div id="stars"></div>
+  </div>
+  <div class="legend"><span id="count">No stars yet</span><button id="export" disabled>Postcard ↓</button></div>
+</section>
+<form>
+  <div class="caption">Local journal　·　Scripted demo</div>
+  <h1>{{title}}</h1>
+  <div class="row"><select id="entries" aria-label="Journal entries" disabled></select><button id="new" type="button" disabled>＋ New note</button></div>
+  <textarea id="note" aria-label="Notes" maxlength="16000" readonly placeholder="What would you like to remember?"></textarea>
+  <div class="actions"><p role="status">Opening local storage…</p><button id="save" disabled>Save note</button></div>
+  <p class="hint">Save a note to place a star. Select any star to read it again. Postcards include a preview of the selected note.</p>
+</form>
+</main>
+<dialog aria-label="Unsaved changes">Discard unsaved changes?<br>
+<button id="stay" autofocus>Keep editing</button><button id="discard">Discard</button>
+</dialog>
+<script>{{sky}}</script>
+<script>{{journal}}</script>
+</body>
+</html>

@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { PointerEvent } from "react";
 import { createRoot } from "react-dom/client";
 import {
+  ArrowRight,
   Calculator,
   FileText,
   Folder,
@@ -93,9 +94,20 @@ async function captureDesktop() {
   }
 }
 
+const intro = import.meta.env.VITE_DESKTOP_INTRO
+  ? JSON.parse(import.meta.env.VITE_DESKTOP_INTRO)
+  : {
+      label: "VibeOS   /   Desktop",
+      title: "What will you open?",
+      description: "Open an installed app or give a new one a name to find it in the shop.",
+      placeholder: "Search or name an app",
+      mode: "",
+    };
+
 function App() {
   const [snapshot, setSnapshot] = useState(initial);
   const [refreshVersion, setRefreshVersion] = useState(0);
+  const [homeQuery, setHomeQuery] = useState("");
   const [search, setSearch] = useState("");
   const [launcher, setLauncher] = useState(false);
   const [shopQuery, setShopQuery] = useState("");
@@ -505,7 +517,24 @@ function App() {
       socket.send(JSON.stringify(intent));
     else setQueued((current) => [...current, intent]);
     setLauncher(false);
+    setSearch("");
   };
+  const findApp = (query: string) => {
+    const name = query.trim();
+    const installed = runtimeApps.find(app => app.name.toLowerCase() === name.toLowerCase());
+    if (!name) setLauncher(true);
+    else if (installed) dispatch({ type: "open_app", appId: installed.id });
+    else {
+      setShopQuery(name);
+      dispatch({ type: "open_app", appId: "shop" });
+    }
+    setHomeQuery("");
+  };
+  const recentIds = new Set(snapshot.operations.slice().reverse().flatMap(op =>
+    op.state === "ready" && op.intent.type === "open_app" ? [op.intent.appId] : []
+  ));
+  const appsById = new Map(runtimeApps.map(app => [app.id, app]));
+  const recent = Array.from(recentIds).flatMap(id => appsById.get(id) ?? []).slice(0, 3);
   const focused = snapshot.windows.find((window) => window.focused);
   const openCommandPalette = () => {
     setCommandText("");
@@ -623,8 +652,7 @@ function App() {
   return (
     <main className="os" onContextMenu={(event) => event.preventDefault()}>
       <div className="wallpaper">
-        <div className="orb orb-one" />
-        <div className="orb orb-two" />
+        {!snapshot.settings.appearance.backgroundImage && <div className="sky-art" />}
       </div>
       <header className="topbar">
         <span className="brand">VibeOS</span>
@@ -638,15 +666,30 @@ function App() {
           }).format(new Date())}
         </span>
       </header>
-      <section className="desktop">
-        {snapshot.windows.length === 0 && (
-          <div className="welcome">
-            <div className="welcome-mark">V</div>
-            <h1>Welcome home.</h1>
-            <p>Everything you need, right where you left it.</p>
-            <button onClick={() => setLauncher(true)}>
-              Open launcher <span>⌘ K</span>
-            </button>
+      <section className="desktop" inert={launcher || commandPalette.open}>
+        {snapshot.windows.every(w => w.state === "minimized") && (
+          <div className="home">
+            <div className="home-label">{intro.label}</div>
+            <h1>{intro.title}</h1>
+            <p>{intro.description}</p>
+            <form onSubmit={event => { event.preventDefault(); findApp(homeQuery); }}>
+              <Search size={20} aria-hidden />
+              <input
+                aria-label="App name"
+                placeholder={intro.placeholder}
+                value={homeQuery}
+                maxLength={64}
+                onChange={event => setHomeQuery(event.target.value)}
+              />
+              <button disabled={!connected} aria-label="Continue"><ArrowRight size={21}/></button>
+            </form>
+            <div className="home-links">
+              <button onClick={() => setLauncher(true)}>Browse all apps</button>
+              {intro.mode && <span>{intro.mode}</span>}
+            </div>
+            {!launcher && !commandPalette.open && recent.length > 0 && <nav aria-label="Recently opened" className="recents">
+              {recent.map(app => <button key={app.id} onClick={() => dispatch({ type: "open_app", appId: app.id })}>{app.name}</button>)}
+            </nav>}
           </div>
         )}
         {snapshot.windows.map((window) => (
@@ -778,10 +821,7 @@ function App() {
                 <p>No installed app matches “{search.trim()}”.</p>
                 <button
                   className="app-path-action"
-                  onClick={() => {
-                    setShopQuery(search.trim());
-                    dispatch({ type: "open_app", appId: "shop" });
-                  }}
+                  onClick={() => findApp(search)}
                 >
                   Search in App Shop
                 </button>
@@ -1190,8 +1230,8 @@ function Window({
       data-window-id={window.id}
       className={`window ${window.state === "maximized" ? "maximized" : ""} ${window.state === "minimized" ? "window-minimized" : ""} ${closing ? "window-closing" : ""} ${window.focused ? "focused" : ""}`}
       style={{
-        left: window.position.x,
-        top: window.position.y,
+        left: `min(${window.position.x}px, max(6px, 100vw - 120px))`,
+        top: `min(${window.position.y}px, max(4px, 100vh - 160px))`,
         width: window.size.width,
         height: window.size.height,
       }}
@@ -1866,7 +1906,11 @@ function ShopView({
 }) {
   const name = query.trim();
   const normalizedName = name.toLowerCase();
-  const id = `app-${normalizedName.replace(/\W+/g, "-")}`;
+  // Keep existing ASCII slugs and distinguish names in other writing systems.
+  const slug = Array.from(normalizedName.normalize("NFC"), char =>
+    char.codePointAt(0)! > 127 ? "-u" + char.codePointAt(0)!.toString(16) + "-" : char
+  ).join("").replace(/[^a-z0-9_]+/g, "-");
+  const id = `app-${slug}`;
   const installed = snapshot.apps.filter((app) => app.installed && app.id !== "shop");
   const matches = installed.filter(
     (app) => app.id === id || app.name.toLowerCase().includes(normalizedName),
@@ -1876,7 +1920,7 @@ function ShopView({
       ? [operation.intent.app.id]
       : [],
   ));
-  const canInstall = !!name && !installingIds.has(id) && !installed.some(
+  const canInstall = !!name && id.length <= 180 && !installingIds.has(id) && !installed.some(
     (app) => app.id === id || app.name.toLowerCase() === normalizedName,
   );
   return (
@@ -1901,6 +1945,7 @@ function ShopView({
           value={query}
           onChange={(event) => onQueryChange(event.target.value)}
           placeholder="Search or name an app"
+          maxLength={64}
           required
         />
         <button className="app-path-action" disabled={!canInstall}>Install</button>
@@ -1924,7 +1969,9 @@ function ShopView({
           );
         })}
         {matches.length === 0 && (
-          <p className="shop-empty">No matching installed apps.</p>
+          <p className="shop-empty">
+            {id.length > 180 ? "Choose a shorter name." : "Choose Install to add this app, then Open to set it up."}
+          </p>
         )}
       </section>
     </div>
