@@ -12,7 +12,7 @@ export type Intent =
   | { type: 'restore_and_move_window'; windowId: string; x: number; y: number }
   | { type: 'move_window'; windowId: string; x: number; y: number }
   | { type: 'resize_window'; windowId: string; width: number; height: number }
-  | { type: 'open_surface'; appId: AppId; route: string }
+  | { type: 'open_surface'; appId: AppId; route: string; userRequest?: string }
   | { type: 'navigate'; target: string }
   | { type: 'activate_control'; appId: AppId; surfaceId: string; controlId: string; input?: unknown }
   | { type: 'install_app'; app: AppSpec }
@@ -110,6 +110,6 @@ export type Operation = { id: string; intent: RuntimeIntent; state: OperationSta
 export type RuntimeSnapshot = { windows: WindowModel[]; operations: Operation[]; notifications: string[]; apps: AppRecord[]; surfaces: Surface[]; settings: VibeOSSettings };
 export type TaskTraceKind = 'begin' | 'message' | 'tool_call' | 'reason' | 'end';
 export type RuntimeEvent = { type: 'snapshot'; snapshot: RuntimeSnapshot } | { type: 'operation'; operation: Operation } | { type: 'window'; window: WindowModel } | { type: 'surface'; surface: Surface } | { type: 'world_changed'; apps: AppId[]; routes?: string[] } | { type: 'state_changed'; appId: AppId; revision: number; state: unknown } | { type: 'notification'; message: string; level?: 'info' | 'success' | 'warning' | 'error'; timeoutMs?: number } | { type: 'task_trace'; taskId: string; title: string; kind: TaskTraceKind; text: string; status?: 'active' | 'success' | 'error' } | { type: 'agent_question'; questionId: string; title: string; question: AgentQuestion } | { type: 'trace'; operationId?: string; message: string } | { type: 'bridge_result'; requestId: string; ok: boolean; value?: unknown; error?: string };
-export type AgentTask = { operationId: string; capability: string; intent: RuntimeIntent; input: unknown; target: string; context?: { parent?: unknown; node?: unknown; siblings?: unknown[]; existingFiles?: string[]; acceptance?: string[]; settings?: VibeOSSettings; observation?: { kind: 'window-screenshot'; appId: AppId; windowId?: string; path: string; capturedAt: string } } };
+export type AgentTask = { operationId: string; capability: string; intent: RuntimeIntent; input: unknown; target: string; context?: { parent?: unknown; node?: unknown; siblings?: unknown[]; existingFiles?: string[]; acceptance?: string[]; appDescription?: string; settings?: VibeOSSettings; observation?: { kind: 'window-screenshot'; appId: AppId; windowId?: string; path: string; capturedAt: string } } };
 export type AgentResult = { ok: true; capability: string; files?: string[]; result?: { status?: 'ready' | 'deferred' | 'needs_input'; summary?: string; changedApps?: AppId[]; routes?: string[]; statePatches?: Array<{ appId: AppId; patch: JsonPatchOperation[]; revision?: number }>; value?: unknown; questionId?: string; question?: AgentQuestion } } | { ok: false; message: string };
 export * from './world.js';

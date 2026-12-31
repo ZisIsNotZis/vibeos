@@ -79,6 +79,8 @@ test("staged jobs contain a complete versioned worker kit and executable accepta
   const root = mkdtempSync(join(tmpdir(), "vibeos-kit-")); const world = join(root, "world"); const live = join(world, "apps", "app-example");
   mkdirSync(live, { recursive: true }); writeFileSync(join(live, "node.json"), JSON.stringify({ id: "app-example", title: "Example", kind: "app", children: [] }));
   const ultraTask = task(live, "ultra", "online_content");
+  ultraTask.context!.appDescription = "Capture meeting notes and search earlier decisions.";
+  ultraTask.input = { appId: "app-example", route: "/", original: { source: { userRequest: "A searchable meeting notebook." } } };
   ultraTask.context!.settings!.generationAccess = { knowledge: 'recommended', assets: 'recommended', code: 'recommended', packages: 'recommended' };
   const staged = createStagedJob(ultraTask, { worldRoot: world, jobsRoot: join(world, ".jobs") });
   assert.equal(existsSync(join(staged.framework, "bridge.d.ts")), true);
@@ -91,6 +93,8 @@ test("staged jobs contain a complete versioned worker kit and executable accepta
   assert.equal(order.profile.cooperativeBudgetMs, 60 * 60 * 1000);
   assert.deepEqual(order.resourcePolicy, { knowledge: 'recommended', assets: 'recommended', code: 'recommended', packages: 'recommended' });
   assert.deepEqual(order.deferredCapabilities, { requiredWhenUsed: true, mechanisms: ['child_surface', 'ai_command'] });
+  assert.equal(order.context.appDescription, "Capture meeting notes and search earlier decisions.");
+  assert.equal(order.input.original.source.userRequest, "A searchable meeting notebook.");
   assert.match(order.outcome, /usable/);
 });
 
@@ -150,6 +154,37 @@ test('publication restores the previous app when post-publish loading fails', ()
   mkdirSync(live, { recursive: true }); mkdirSync(candidate, { recursive: true }); writeFileSync(join(live, 'node.json'), 'old'); writeFileSync(join(candidate, 'node.json'), 'new');
   assert.throws(() => publishCandidate(candidate, live, () => { throw new Error('not loadable'); }));
   assert.equal(readFileSync(join(live, 'node.json'), 'utf8'), 'old');
+});
+
+test('publication preserves a newer live child when a staged snapshot is stale', () => {
+  const root = mkdtempSync(join(tmpdir(), 'vibeos-publish-routes-')); const live = join(root, 'world', 'apps', 'app-example'); const candidate = join(root, 'candidate');
+  const liveChild = join(live, 'children', 'route-a'); const candidateChild = join(candidate, 'children', 'route-b');
+  mkdirSync(join(live, 'data'), { recursive: true }); mkdirSync(liveChild, { recursive: true }); mkdirSync(candidateChild, { recursive: true });
+  mkdirSync(candidate, { recursive: true });
+  writeFileSync(join(live, 'data', 'state.json'), 'preserved');
+  writeFileSync(join(live, 'node.json'), JSON.stringify({ id: 'app-example', title: 'Example', kind: 'app', children: [{ id: 'route-a', path: 'children/route-a' }] }));
+  writeFileSync(join(liveChild, 'node.json'), JSON.stringify({ id: 'route-a', kind: 'surface', route: '/a', entry: 'index.html' }));
+  writeFileSync(join(liveChild, 'index.html'), '<p>newer live child</p>');
+  writeFileSync(join(candidate, 'node.json'), JSON.stringify({ id: 'app-example', title: 'Example', kind: 'app', children: [{ id: 'route-b', path: 'children/route-b' }] }));
+  writeFileSync(join(candidateChild, 'node.json'), JSON.stringify({ id: 'route-b', kind: 'surface', route: '/b', entry: 'index.html' }));
+  writeFileSync(join(candidateChild, 'index.html'), '<p>new candidate child</p>');
+  publishCandidate(candidate, live);
+  const children = JSON.parse(readFileSync(join(live, 'node.json'), 'utf8')).children;
+  assert.deepEqual(children.map((child: any) => child.id).sort(), ['route-a', 'route-b']);
+  assert.equal(readFileSync(join(live, 'children/route-a/index.html'), 'utf8'), '<p>newer live child</p>');
+  assert.equal(readFileSync(join(live, 'children/route-b/index.html'), 'utf8'), '<p>new candidate child</p>');
+  assert.equal(readFileSync(join(live, 'data/state.json'), 'utf8'), 'preserved');
+});
+
+test('backup cleanup failure retains the successful publication and writes evidence', () => {
+  const root = mkdtempSync(join(tmpdir(), 'vibeos-publish-cleanup-')); const live = join(root, 'world', 'apps', 'app-example'); const candidate = join(root, 'candidate');
+  mkdirSync(live, { recursive: true }); mkdirSync(candidate, { recursive: true });
+  writeFileSync(join(live, 'node.json'), 'old'); writeFileSync(join(candidate, 'node.json'), 'new');
+  const result = publishCandidate(candidate, live, undefined, () => { throw new Error('simulated ENOTEMPTY'); });
+  assert.equal(readFileSync(join(live, 'node.json'), 'utf8'), 'new');
+  assert.match(result.cleanupFailure ?? '', /simulated ENOTEMPTY/);
+  assert.ok(result.backupPath && existsSync(join(result.backupPath, 'node.json')));
+  assert.ok(result.cleanupEvidence && existsSync(result.cleanupEvidence));
 });
 
 test('structured handoff does not accept a textual ready sentinel', () => {

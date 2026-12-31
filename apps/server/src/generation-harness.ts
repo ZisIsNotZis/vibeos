@@ -63,6 +63,7 @@ export function createStagedJob(task: AgentTask, paths: HarnessPaths): StagedJob
   const context = task.context ? {
     node: task.context.node,
     parent: task.context.parent,
+    appDescription: task.context.appDescription,
     siblings: task.context.siblings,
     existingFiles: task.context.existingFiles,
     acceptance: task.context.acceptance,
@@ -124,18 +125,19 @@ export function validateCandidateTree(root: string, limits = { maxFiles: 800, ma
   return errors.length ? { ok: false, errors: [...new Set(errors)] } : { ok: true, files, bytes };
 }
 
-export function publishCandidate(candidate: string, liveTarget: string, validatePublished?: (target: string) => void) {
+export type PublicationResult = { published: true; backupPath?: string; cleanupFailure?: string; cleanupEvidence?: string };
+export function publishCandidate(candidate: string, liveTarget: string, validatePublished?: (target: string) => void, removeBackup: (path: string) => void = path => rmSync(path, { recursive: true, force: true })): PublicationResult {
   const checked = validateCandidateTree(candidate); if (!checked.ok) throw new Error(`Candidate rejected: ${checked.errors.join('; ')}`);
   const parent = dirname(liveTarget); mkdirSync(parent, { recursive: true });
   const incoming = join(parent, `.${basename(liveTarget)}.incoming-${process.pid}-${Date.now()}`); const backup = join(parent, `.${basename(liveTarget)}.backup-${process.pid}-${Date.now()}`);
   cpSync(candidate, incoming, { recursive: true, errorOnExist: true });
   const data = join(liveTarget, 'data'); if (existsSync(data)) cpSync(data, join(incoming, 'data'), { recursive: true });
+  preserveLiveChildren(incoming, liveTarget);
   let backedUp = false;
   try {
     if (existsSync(liveTarget)) { renameSync(liveTarget, backup); backedUp = true; }
     renameSync(incoming, liveTarget);
     validatePublished?.(liveTarget);
-    if (backedUp) rmSync(backup, { recursive: true, force: true });
   } catch (cause) {
     if (existsSync(incoming)) rmSync(incoming, { recursive: true, force: true });
     if (backedUp) {
@@ -144,6 +146,32 @@ export function publishCandidate(candidate: string, liveTarget: string, validate
     }
     throw cause;
   }
+  if (!backedUp) return { published: true };
+  try { removeBackup(backup); return { published: true }; }
+  catch (cause) {
+    const message = cause instanceof Error ? `${cause.name}: ${cause.message}` : String(cause);
+    const cleanupEvidence = join(parent, `.${basename(liveTarget)}.backup-cleanup-${process.pid}-${Date.now()}.json`);
+    writeFileSync(cleanupEvidence, JSON.stringify({ liveTarget, backupPath: backup, cleanupFailure: message, publishedContentRetained: true }, null, 2) + '\n');
+    return { published: true, backupPath: backup, cleanupFailure: message, cleanupEvidence };
+  }
+}
+
+function preserveLiveChildren(incoming: string, liveTarget: string) {
+  const incomingNodePath = join(incoming, 'node.json'), liveNodePath = join(liveTarget, 'node.json');
+  if (!existsSync(incomingNodePath) || !existsSync(liveNodePath)) return;
+  let next: Record<string, unknown>, current: Record<string, unknown>;
+  try { next = JSON.parse(readFileSync(incomingNodePath, 'utf8')); current = JSON.parse(readFileSync(liveNodePath, 'utf8')); } catch { return; }
+  const nextChildren = Array.isArray(next.children) ? next.children.filter(item => item && typeof item === 'object') as Array<Record<string, unknown>> : [];
+  const currentChildren = Array.isArray(current.children) ? current.children.filter(item => item && typeof item === 'object') as Array<Record<string, unknown>> : [];
+  const merged = [...nextChildren];
+  for (const child of currentChildren) {
+    const duplicate = merged.some(item => item.id === child.id || typeof item.path === 'string' && item.path === child.path);
+    if (duplicate || typeof child.path !== 'string' || child.path.startsWith('/') || child.path.split(/[\\/]/).some(part => part === '..' || part === '.')) continue;
+    const from = resolve(liveTarget, child.path), to = resolve(incoming, child.path);
+    if (!from.startsWith(resolve(liveTarget) + sep) || !to.startsWith(resolve(incoming) + sep) || !existsSync(from)) continue;
+    mkdirSync(dirname(to), { recursive: true }); cpSync(from, to, { recursive: true }); merged.push(child);
+  }
+  next.children = merged; writeFileSync(incomingNodePath, JSON.stringify(next, null, 2) + '\n');
 }
 
 export function readStructuredWorkerResult(path: string) {

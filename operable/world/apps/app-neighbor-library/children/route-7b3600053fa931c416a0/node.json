@@ -1,0 +1,10 @@
+{
+  "id": "app-neighbor-library-route-7b3600053fa931c416a0",
+  "title": "登记借出",
+  "kind": "surface",
+  "status": "available",
+  "parentId": "app-neighbor-library",
+  "route": "/lend",
+  "children": [],
+  "entry": "index.html"
+}

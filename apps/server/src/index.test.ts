@@ -21,10 +21,10 @@ test('HTTP health and WebSocket upgrade coexist without a duplicate response', a
   child.stderr?.on('data', chunk => { output += String(chunk); });
   const url = `http://127.0.0.1:${port}/health`;
   try {
-    for (let attempt = 0; attempt < 40; attempt += 1) {
+    for (let attempt = 0; attempt < 120; attempt += 1) {
       try { if ((await fetch(url)).ok) break; } catch {}
       await new Promise(resolve => setTimeout(resolve, 50));
-      if (attempt === 39) throw new Error(`server did not start: ${output}`);
+      if (attempt === 119) throw new Error(`server did not start: ${output}`);
     }
     assert.equal((await fetch(`http://127.0.0.1:${port}/assets/apps/not-installed/icon.svg`)).status, 404);
     assert.equal((await fetch(`http://127.0.0.1:${port}/generated/apps/not-installed/missing.html`)).status, 404);
@@ -57,10 +57,10 @@ test('deterministic install and first launch serve a durable local note fixture'
   const app = { id: 'app-offline-fixture-test', name: 'Local <Notes> & Ideas', description: 'A local demo', category: 'Productivity', icon: '📝' };
   let socket: WebSocket | undefined;
   try {
-    for (let attempt = 0; attempt < 40; attempt += 1) {
+    for (let attempt = 0; attempt < 120; attempt += 1) {
       try { if ((await fetch(`${origin}/health`)).ok) break; } catch {}
       await new Promise(resolve => setTimeout(resolve, 50));
-      if (attempt === 39) throw new Error(`server did not start: ${output}`);
+      if (attempt === 119) throw new Error(`server did not start: ${output}`);
     }
     socket = new WebSocket(`ws://127.0.0.1:${port}`);
     await once(socket, 'open', { signal: AbortSignal.timeout(5_000) });

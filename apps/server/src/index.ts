@@ -3,6 +3,7 @@ import { createServer } from 'node:http';
 import { OperatingSystemRuntime } from './runtime.js';
 import { worldRoot } from './paths.js';
 import { CodexAgentAdapter } from './codex-agent.js';
+import { specFileAgent } from './spec-file-agent.js';
 import { deterministicAgent } from './deterministic-agent.js';
 import type { RuntimeIntent } from '@vibeos/shared';
 import { log } from './logging.js';
@@ -27,9 +28,11 @@ const store = {
 const clients = new Set<any>();
 const bridgeRequesters = new Map<string, any>();
 let runtime: OperatingSystemRuntime;
-const agent = process.env.VIBEOS_AGENT_MODE === 'deterministic'
-  ? deterministicAgent
-  : new CodexAgentAdapter(undefined, event => { if (event.kind === 'end') runtime.completeTask(event.taskId, event.title, event.text, event.status !== 'error'); else runtime.reportTask(event.taskId, event.title, event.kind, event.text); });
+const agent = process.env.VIBEOS_AGENT_MODE === 'responses-file-only'
+  ? specFileAgent
+  : process.env.VIBEOS_AGENT_MODE === 'deterministic'
+    ? deterministicAgent
+    : new CodexAgentAdapter(undefined, event => { if (event.kind === 'end') runtime.completeTask(event.taskId, event.title, event.text, event.status !== 'error'); else runtime.reportTask(event.taskId, event.title, event.kind, event.text); });
 runtime = new OperatingSystemRuntime(agent, { send(event) { const detail = event.type === 'operation' ? `${event.operation.id} ${event.operation.state}` : event.type === 'trace' ? `${event.operationId ?? '-'} ${event.message}` : ''; log('runtime', `${event.type} ${detail}`); const payload = JSON.stringify(event); if (event.type === 'bridge_result') { const client = bridgeRequesters.get(event.requestId); bridgeRequesters.delete(event.requestId); if (client?.readyState === 1) client.send(payload); return; } for (const client of clients) if (client.readyState === 1) client.send(payload); } }, store);
 const port = Number(process.env.VIBEOS_PORT ?? 8787);
 const markdownCss = `:root{--vibe-code-bg:#0d1117;--vibe-code-text:#c9d1d9;--vibe-code-border:#30363d}body{margin:0;padding:18px;background:var(--vibe-surface,#191923);color:var(--vibe-text,#f1f1f6);font:15px/1.6 system-ui,sans-serif}pre{overflow:auto;padding:14px;border:1px solid var(--vibe-code-border);border-radius:8px;background:var(--vibe-code-bg);color:var(--vibe-code-text)}code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}p code,li code{padding:.15em .35em;border-radius:4px;background:var(--vibe-control,#303044)}a{color:var(--vibe-accent,#a89dfc)}`;

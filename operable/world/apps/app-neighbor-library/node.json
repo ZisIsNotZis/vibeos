@@ -1,0 +1,35 @@
+{
+  "id": "app-neighbor-library",
+  "title": "邻里借阅",
+  "kind": "app",
+  "status": "placeholder",
+  "icon": "icon.svg",
+  "children": [
+    {
+      "id": "app-neighbor-library-route-31de942e98cecc4bf241",
+      "title": "在借清单",
+      "kind": "surface",
+      "path": "children/route-31de942e98cecc4bf241"
+    },
+    {
+      "id": "app-neighbor-library-route-f8f6a54e1d7aa890cb83",
+      "title": "登记归还",
+      "kind": "surface",
+      "path": "children/route-f8f6a54e1d7aa890cb83"
+    },
+    {
+      "id": "app-neighbor-library-route-7b3600053fa931c416a0",
+      "title": "登记借出",
+      "kind": "surface",
+      "path": "children/route-7b3600053fa931c416a0"
+    },
+    {
+      "id": "app-neighbor-library-route-e7024ac054e48e1523d5",
+      "title": "全部记录",
+      "kind": "surface",
+      "path": "children/route-e7024ac054e48e1523d5"
+    }
+  ],
+  "description": "社区居民可以记录图书借出与归还，并查看当前在借清单。借出和归还分成两个页面，但共同维护同一份借阅记录。",
+  "entry": "index.html"
+}

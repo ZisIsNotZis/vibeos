@@ -26,3 +26,6 @@ worktrees/
 
 # Runtime state written by the server at VIBEOS_STATE_FILE (world/.runtime-state.json)
 world/.runtime-state.json
+
+/operable/runtime/
+/trial/

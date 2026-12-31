@@ -2,6 +2,8 @@ export type NodeId = string;
 export type WorldNode = {
   id: NodeId;
   title: string;
+  description?: string;
+  taskDescription?: string;
   kind: string;
   status?: 'placeholder' | 'available' | 'failed';
   route?: string;

@@ -1,0 +1,10 @@
+{
+  "id": "app-neighbor-library-route-f8f6a54e1d7aa890cb83",
+  "title": "登记归还",
+  "kind": "surface",
+  "status": "available",
+  "parentId": "app-neighbor-library",
+  "route": "/return",
+  "children": [],
+  "entry": "index.html"
+}

@@ -1,0 +1,61 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>邻里借阅</title><style>:root{color-scheme:dark;--bg:#171922;--panel:#20232d;--border:#343846;--text:#f3f4f8;--muted:#aeb4c2;--accent:#a6a0fb;font:14px/1.5 system-ui,sans-serif;color:var(--text);background:var(--bg)}*{box-sizing:border-box}body{margin:0;min-height:100vh}.shell{max-width:900px;margin:auto;padding:32px 24px}.eyebrow{font-size:11px;letter-spacing:.14em;color:var(--accent);font-weight:700}h1{margin:8px 0;font-size:clamp(24px,5vw,38px)}header p{max-width:680px;color:var(--muted);margin:0}.views{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:28px}.route{display:flex;flex-direction:column;gap:9px;min-height:160px;padding:18px;text-align:left;color:var(--text);background:var(--panel);border:1px solid var(--border);border-radius:12px;cursor:pointer}.route:hover{border-color:var(--accent)}.route-label{font-size:17px;font-weight:700}.route-purpose{flex:1;color:var(--muted)}.route-open{color:var(--accent);font-size:12px}footer{margin-top:20px;color:var(--muted);font-size:12px}@media(prefers-color-scheme:light){:root{color-scheme:light;--bg:#f6f7fb;--panel:white;--border:#e0e2ea;--text:#202432;--muted:#626b7b;--accent:#5c55bf}}</style><script>(()=>{const config={"appId":"app-neighbor-library","route":"/","spec":{"version":1,"title":"邻里借阅","overview":"社区图书角的借阅登记台：在“登记借出”写入一条借阅，在“登记归还”把同一条记录标记为已归还，“在借清单”和“全部记录”始终读取同一份数据。","visualGuide":"温暖的纸质书香气：中性米白纸底、深棕文字，主色砖红用于借出与逾期提示，次色墨绿用于已归还；卡片式列表、1px 细边框、10px 圆角、行高充足；日期使用等宽数字，状态用色点+短标签（在借=砖红，已归还=墨绿，逾期=砖红底）；表单标签在字段上方，主按钮实心砖红、次按钮描边；深色与沙漠主题下沿用同一语义色 token 保证对比度；列表与历史区各自 overflow:auto，不撑破窗口。","state":{"schema":{"type":"object","properties":{"records":{"type":"array","maxItems":2000,"description":"所有页面共用的唯一借阅记录数组，借出与归还都只改动这一份数据","items":{"type":"object","required":["id","title","borrower","lentAt","dueAt","returnedAt"],"additionalProperties":false,"properties":{"id":{"type":"string","pattern":"^r-[0-9]{3,}$","description":"记录编号，按 r-001、r-002 递增，归还时不改变编号"},"title":{"type":"string","minLength":1,"maxLength":60,"description":"书名"},"borrower":{"type":"string","minLength":1,"maxLength":24,"description":"借阅人"},"lentAt":{"type":"string","pattern":"^20[0-9]{2}-[0-1][0-9]-[0-3][0-9]$","description":"借出日期 YYYY-MM-DD"},"dueAt":{"type":"string","pattern":"^20[0-9]{2}-[0-1][0-9]-[0-3][0-9]$","description":"应还日期 YYYY-MM-DD，不早于借出日"},"returnedAt":{"type":"string","maxLength":10,"description":"归还日期 YYYY-MM-DD；空字符串表示仍在借"},"note":{"type":"string","maxLength":120,"description":"可选备注"}}}}},"required":["records"],"additionalProperties":false},"initial":{"records":[]}},"routes":[{"path":"/lend","label":"登记借出","responsibility":"借出表单：书名（必填，≤60 字）、借阅人（必填，≤24 字）、借出日期（默认今天）、应还日期（默认借出日+14 天，必填且不得早于借出日）、备注（可选，≤120 字）。提交前校验必填与日期顺序，缺失或顺序错误时逐字段提示、不写入。若已存在“同书名+同借阅人且 returnedAt 为空”的记录，阻止新增并在表单内提示该记录编号，引导改用归还页。通过后生成下一个 id（r-001 起，取现有最大编号+1），以 returnedAt 为空串追加到 records；随后在页面内显示确认卡（书名、借阅人、借出日、应还日、记录编号）、当前在借条数，并提供“去登记归还”“查看在借清单”入口。不得替换或清空已有记录。"},{"path":"/return","label":"登记归还","responsibility":"从同一份 records 中读出 returnedAt 为空的在借记录作为可归还列表，支持按书名或借阅人搜索过滤；每条显示记录编号、书名、借阅人、借出日、应还日。选中一条后填写归还日期（默认今天，必填，不得早于借出日）与可选备注，提交时按记录编号原地更新该条记录的 returnedAt（并写入备注），不新增、不删除、不改动其他记录。提交后显示归还确认（书名、借阅人、借出日至归还日、实际借出天数）、剩余在借条数，并提供“继续归还下一本”“查看在借清单”。无在借记录时显示空态说明并给出“去登记借出”入口，不报错。"},{"path":"/onloan","label":"在借清单","responsibility":"只读展示 records 中 returnedAt 为空的记录，默认按应还日期升序（最早到期优先），每行显示记录编号、书名、借阅人、借出日、应还日与已借天数；应还日期早于今天的行以逾期样式高亮并标注“逾期 N 天”。提供按书名或借阅人的搜索框与“仅看逾期”开关，顶部显示在借总数与逾期数。每行提供“归还这本”入口跳转到归还页并预选该记录编号；页面底部提供“登记借出”入口。只读，不修改记录。"},{"path":"/records","label":"全部记录","responsibility":"只读展示完整借阅历史（含在借与已归还），默认按借出日期倒序，次级按记录编号倒序。顶部统计总数、在借数、已归还数、逾期数；提供状态筛选（全部/在借/已归还/逾期）、书名或借阅人或记录编号搜索、以及借出日期区间筛选。每行显示记录编号、书名、借阅人、借出日、应还日、归还日或“在借”标记。历史可追溯但不可删除或改写，页面明确说明归还请到归还页操作。"}]}};const clone=value=>JSON.parse(JSON.stringify(value));const isRecord=function runtimeIsRecord(value) { return !!value && typeof value === 'object' && !Array.isArray(value); };const matchesType=function runtimeMatchesType(type, value) { return type === 'object' ? !!value && typeof value === 'object' && !Array.isArray(value) : type === 'array' ? Array.isArray(value) : type === 'integer' ? Number.isInteger(value) : type === 'number' ? typeof value === 'number' && Number.isFinite(value) : type === 'null' ? value === null : typeof value === type; };const validateJsonValue=function validateJsonValue(schema, value, path = '$') {
+    const errors = [];
+    if (Array.isArray(schema.enum) && !schema.enum.some(option => JSON.stringify(option) === JSON.stringify(value)))
+        errors.push(`${path} is outside enum`);
+    if ('const' in schema && JSON.stringify(schema.const) !== JSON.stringify(value))
+        errors.push(`${path} does not match const`);
+    const types = schema.type === undefined ? [] : Array.isArray(schema.type) ? schema.type : [schema.type];
+    if (types.length && !types.some(type => matchesType(type, value))) {
+        errors.push(`${path} must have type ${types.join('|')}`);
+        return errors;
+    }
+    if (typeof value === 'string') {
+        if (schema.minLength !== undefined && value.length < schema.minLength)
+            errors.push(`${path} is too short`);
+        if (schema.maxLength !== undefined && value.length > schema.maxLength)
+            errors.push(`${path} is too long`);
+        if (schema.pattern) {
+            try {
+                if (!new RegExp(schema.pattern).test(value))
+                    errors.push(`${path} does not match pattern`);
+            }
+            catch {
+                errors.push(`${path} has an invalid pattern`);
+            }
+        }
+    }
+    if (typeof value === 'number') {
+        if (schema.minimum !== undefined && value < schema.minimum)
+            errors.push(`${path} is below minimum`);
+        if (schema.maximum !== undefined && value > schema.maximum)
+            errors.push(`${path} exceeds maximum`);
+    }
+    if (Array.isArray(value)) {
+        if (schema.minItems !== undefined && value.length < schema.minItems)
+            errors.push(`${path} has too few items`);
+        if (schema.maxItems !== undefined && value.length > schema.maxItems)
+            errors.push(`${path} has too many items`);
+        if (schema.items)
+            value.forEach((item, index) => errors.push(...validateJsonValue(schema.items, item, `${path}[${index}]`)));
+    }
+    if (isRecord(value)) {
+        const keys = Object.keys(value);
+        if (schema.minProperties !== undefined && keys.length < schema.minProperties)
+            errors.push(`${path} has too few properties`);
+        if (schema.maxProperties !== undefined && keys.length > schema.maxProperties)
+            errors.push(`${path} has too many properties`);
+        for (const required of schema.required ?? [])
+            if (!(required in value))
+                errors.push(`${path} is missing ${required}`);
+        for (const [key, item] of Object.entries(value)) {
+            const child = schema.properties?.[key];
+            if (child)
+                errors.push(...validateJsonValue(child, item, `${path}.${key}`));
+            else if (schema.additionalProperties === false)
+                errors.push(`${path} has undeclared property ${key}`);
+            else if (schema.additionalProperties && typeof schema.additionalProperties === 'object')
+                errors.push(...validateJsonValue(schema.additionalProperties, item, `${path}.${key}`));
+        }
+    }
+    return errors;
+};const validate=(schema,value)=>validateJsonValue(schema,value,'$');let resolveReady,rejectReady;const ready=new Promise((resolve,reject)=>{resolveReady=resolve;rejectReady=reject});async function initialize(){try{let current=await window.vibeOS.state.read();if(current.revision===0){try{current=await window.vibeOS.state.write({version:1,value:clone(config.spec.state.initial)},current.revision)}catch(error){if(!String(error&&error.message||error).includes('changed'))throw error;current=await window.vibeOS.state.read()}}if(!current.state||current.state.version!==1||!('value'in current.state))throw Error('Saved workspace state has an unsupported version.');const errors=validate(config.spec.state.schema,current.state.value);if(errors.length)throw Error('Saved workspace state does not match this app spec: '+errors.join('; '));resolveReady(api)}catch(error){rejectReady(error)}}window.addEventListener('vibeos:ready',initialize,{once:true});const api={appId:config.appId,route:config.route,spec:config.spec,ready,get:async()=>{await ready;const latest=await window.vibeOS.state.read();const errors=validate(config.spec.state.schema,latest.state.value);if(errors.length)throw Error('Saved workspace state does not match this app spec.');return clone(latest.state.value)},update:async change=>{await ready;if(typeof change!=='function')throw Error('Update must be a synchronous state mutator.');for(let attempt=0;attempt<5;attempt++){const latest=await window.vibeOS.state.read();const next=clone(latest.state);change(next.value);const errors=validate(config.spec.state.schema,next.value);if(errors.length)throw Error('State update rejected: '+errors.join('; '));try{await window.vibeOS.state.write(next,latest.revision);return clone(next.value)}catch(error){if(!String(error&&error.message||error).includes('changed'))throw error}}throw Error('Workspace changed repeatedly. Retry the update.')},subscribe:listener=>window.vibeOS.state.subscribe(next=>{if(!next.state||next.state.version!==1)return;const errors=validate(config.spec.state.schema,next.state.value);if(errors.length)return;listener(clone(next.state.value))})};window.vibeApp=Object.freeze(api)})();</script></head><body><main class="shell"><header><div class="eyebrow">YOUR WORKSPACE</div><h1>邻里借阅</h1><p>社区图书角的借阅登记台：在“登记借出”写入一条借阅，在“登记归还”把同一条记录标记为已归还，“在借清单”和“全部记录”始终读取同一份数据。</p></header><section class="views" aria-label="Workspace views"><button class="route" type="button" data-vibe-route="/lend"><span class="route-label">登记借出</span><span class="route-purpose">借出表单：书名（必填，≤60 字）、借阅人（必填，≤24 字）、借出日期（默认今天）、应还日期（默认借出日+14 天，必填且不得早于借出日）、备注（可选，≤120 字）。提交前校验必填与日期顺序，缺失或顺序错误时逐字段提示、不写入。若已存在“同书名+同借阅人且 returnedAt 为空”的记录，阻止新增并在表单内提示该记录编号，引导改用归还页。通过后生成下一个 id（r-001 起，取现有最大编号+1），以 returnedAt 为空串追加到 records；随后在页面内显示确认卡（书名、借阅人、借出日、应还日、记录编号）、当前在借条数，并提供“去登记归还”“查看在借清单”入口。不得替换或清空已有记录。</span><span class="route-open">Open view →</span></button><button class="route" type="button" data-vibe-route="/return"><span class="route-label">登记归还</span><span class="route-purpose">从同一份 records 中读出 returnedAt 为空的在借记录作为可归还列表，支持按书名或借阅人搜索过滤；每条显示记录编号、书名、借阅人、借出日、应还日。选中一条后填写归还日期（默认今天，必填，不得早于借出日）与可选备注，提交时按记录编号原地更新该条记录的 returnedAt（并写入备注），不新增、不删除、不改动其他记录。提交后显示归还确认（书名、借阅人、借出日至归还日、实际借出天数）、剩余在借条数，并提供“继续归还下一本”“查看在借清单”。无在借记录时显示空态说明并给出“去登记借出”入口，不报错。</span><span class="route-open">Open view →</span></button><button class="route" type="button" data-vibe-route="/onloan"><span class="route-label">在借清单</span><span class="route-purpose">只读展示 records 中 returnedAt 为空的记录，默认按应还日期升序（最早到期优先），每行显示记录编号、书名、借阅人、借出日、应还日与已借天数；应还日期早于今天的行以逾期样式高亮并标注“逾期 N 天”。提供按书名或借阅人的搜索框与“仅看逾期”开关，顶部显示在借总数与逾期数。每行提供“归还这本”入口跳转到归还页并预选该记录编号；页面底部提供“登记借出”入口。只读，不修改记录。</span><span class="route-open">Open view →</span></button><button class="route" type="button" data-vibe-route="/records"><span class="route-label">全部记录</span><span class="route-purpose">只读展示完整借阅历史（含在借与已归还），默认按借出日期倒序，次级按记录编号倒序。顶部统计总数、在借数、已归还数、逾期数；提供状态筛选（全部/在借/已归还/逾期）、书名或借阅人或记录编号搜索、以及借出日期区间筛选。每行显示记录编号、书名、借阅人、借出日、应还日、归还日或“在借”标记。历史可追溯但不可删除或改写，页面明确说明归还请到归还页操作。</span><span class="route-open">Open view →</span></button></section><footer><span>Changes are saved in this app's shared workspace.</span></footer></main><script>document.querySelectorAll('[data-vibe-route]').forEach(button=>button.addEventListener('click',()=>window.vibeOS.navigate(button.dataset.vibeRoute,'destination')));</script></body></html>

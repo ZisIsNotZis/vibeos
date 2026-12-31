@@ -11,7 +11,7 @@ export function loadWorld(root: string): WorldIndex {
   for (const entry of readdirSync(appsRoot, { withFileTypes: true })) {
     if (!entry.isDirectory()) continue;
     const path = join(appsRoot, entry.name, 'node.json'); const node = readNode(path); if (!node) continue;
-    nodes.push(node); apps.push({ id: node.id, name: node.title, description: node.surface?.body ?? '', icon: node.icon ?? '', category: node.kind, installed: true, status: node.status ?? 'available' });
+    nodes.push(node); apps.push({ id: node.id, name: node.title, description: node.description ?? node.surface?.body ?? '', icon: node.icon ?? '', category: node.kind, installed: true, status: node.status ?? 'available' });
     const appRoot = join(appsRoot, entry.name);
     if (node.surface || node.entry) surfaces.push(toSurface(node.id, node.id, '/', node.title, node.surface ?? { heading: node.title, body: '', controls: [] }, node, appRoot, appRoot));
     loadChildren(join(appRoot, 'children'), node.id, node.id, '/', appRoot, nodes, surfaces);

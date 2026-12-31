@@ -4,6 +4,10 @@
 
 # VibeOS
 
+**V5.3.4** · [邻里借阅演示与真实模型配置 / Library demo and model setup](EXPERIMENT.md)
+
+![合成借阅记录重开后仍可查看](docs/screenshots/v534-library.png)
+
 VibeOS is an experimental browser desktop. Try opening an app that doesn't exist yet. The desktop fills in missing pages on first use and keeps them with their data on disk.
 
 [Watch Orbit](docs/orbit.mp4) · [Offline dashboard](docs/dashboard.html) · [Acceptance notes](STATUS.md)

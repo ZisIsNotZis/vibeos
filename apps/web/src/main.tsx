@@ -33,6 +33,7 @@ import type {
   GenerationAccessLevel,
 } from "@vibeos/shared";
 import "./styles.css";
+import { installDescription } from "./shop-description.js";
 import { captureElement, captureScreen } from "./capture";
 import { matchesShortcut, shortcuts } from "./shortcuts";
 import { InputMethodController, type ImeState } from "./input-method";
@@ -1905,6 +1906,7 @@ function ShopView({
   onQueryChange: (query: string) => void;
 }) {
   const name = query.trim();
+  const [description, setDescription] = useState("");
   const normalizedName = name.toLowerCase();
   // Keep existing ASCII slugs and distinguish names in other writing systems.
   const slug = Array.from(normalizedName.normalize("NFC"), char =>
@@ -1932,11 +1934,12 @@ function ShopView({
           <p>Search installed apps, or enter a name to install a new one.</p>
         </div>
       </header>
+      <div className="shop-install">
       <form className="shop-search" onSubmit={(event) => {
         event.preventDefault();
         if (canInstall) onAction({
           type: "install_app",
-          app: { id, name, description: `Imagine and explore ${name}`, icon: "sparkles" },
+          app: { id, name, description: installDescription(name, description), icon: "sparkles" },
         });
       }}>
         <input
@@ -1950,6 +1953,17 @@ function ShopView({
         />
         <button className="app-path-action" disabled={!canInstall}>Install</button>
       </form>
+      <details className="shop-task">
+        <summary>Optional task description</summary>
+        <textarea
+          aria-label="App task description"
+          value={description}
+          onChange={(event) => setDescription(event.target.value)}
+          placeholder={`What should ${name || "this app"} help you do?`}
+          maxLength={4000}
+        />
+      </details>
+      </div>
       <section className="shop-results" aria-label="Installed apps">
         {matches.map((app) => {
           const installing = installingIds.has(app.id);

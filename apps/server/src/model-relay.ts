@@ -8,7 +8,7 @@ import { buffer } from 'node:stream/consumers';
 import { pipeline } from 'node:stream/promises';
 import { setTimeout as sleep } from 'node:timers/promises';
 
-const endpoints = ['http://192.168.169.190:8080/v1', 'http://192.168.5.1:8080/v1'];
+const endpoints: string[] = [];
 const idleMs = 2 * 60 * 60 * 1000;
 export { workerModel } from '@vibeos/shared';
 
@@ -25,6 +25,7 @@ export function retryDelay(round: number) {
 
 // Keep the credential in the host. Only the ephemeral loopback path reaches Codex.
 export async function startRelay(token = credential(), bases = endpoints, delay = retryDelay) {
+  if (!bases.length) throw new Error('No authorized model deployment configured in the public demo.');
   const path = '/' + randomUUID() + '/v1';
   let preferred = 0;
   const server = createServer(async (req, res) => {

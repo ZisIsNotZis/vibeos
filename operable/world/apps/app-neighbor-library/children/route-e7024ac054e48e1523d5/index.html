@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head><script>(()=>{const config={"appId":"app-neighbor-library","route":"/records","spec":{"version":1,"title":"邻里借阅","overview":"社区图书角的借阅登记台：在“登记借出”写入一条借阅，在“登记归还”把同一条记录标记为已归还，“在借清单”和“全部记录”始终读取同一份数据。","visualGuide":"温暖的纸质书香气：中性米白纸底、深棕文字，主色砖红用于借出与逾期提示，次色墨绿用于已归还；卡片式列表、1px 细边框、10px 圆角、行高充足；日期使用等宽数字，状态用色点+短标签（在借=砖红，已归还=墨绿，逾期=砖红底）；表单标签在字段上方，主按钮实心砖红、次按钮描边；深色与沙漠主题下沿用同一语义色 token 保证对比度；列表与历史区各自 overflow:auto，不撑破窗口。","state":{"schema":{"type":"object","properties":{"records":{"type":"array","maxItems":2000,"description":"所有页面共用的唯一借阅记录数组，借出与归还都只改动这一份数据","items":{"type":"object","required":["id","title","borrower","lentAt","dueAt","returnedAt"],"additionalProperties":false,"properties":{"id":{"type":"string","pattern":"^r-[0-9]{3,}$","description":"记录编号，按 r-001、r-002 递增，归还时不改变编号"},"title":{"type":"string","minLength":1,"maxLength":60,"description":"书名"},"borrower":{"type":"string","minLength":1,"maxLength":24,"description":"借阅人"},"lentAt":{"type":"string","pattern":"^20[0-9]{2}-[0-1][0-9]-[0-3][0-9]$","description":"借出日期 YYYY-MM-DD"},"dueAt":{"type":"string","pattern":"^20[0-9]{2}-[0-1][0-9]-[0-3][0-9]$","description":"应还日期 YYYY-MM-DD，不早于借出日"},"returnedAt":{"type":"string","maxLength":10,"description":"归还日期 YYYY-MM-DD；空字符串表示仍在借"},"note":{"type":"string","maxLength":120,"description":"可选备注"}}}}},"required":["records"],"additionalProperties":false},"initial":{"records":[]}},"routes":[{"path":"/lend","label":"登记借出","responsibility":"借出表单：书名（必填，≤60 字）、借阅人（必填，≤24 字）、借出日期（默认今天）、应还日期（默认借出日+14 天，必填且不得早于借出日）、备注（可选，≤120 字）。提交前校验必填与日期顺序，缺失或顺序错误时逐字段提示、不写入。若已存在“同书名+同借阅人且 returnedAt 为空”的记录，阻止新增并在表单内提示该记录编号，引导改用归还页。通过后生成下一个 id（r-001 起，取现有最大编号+1），以 returnedAt 为空串追加到 records；随后在页面内显示确认卡（书名、借阅人、借出日、应还日、记录编号）、当前在借条数，并提供“去登记归还”“查看在借清单”入口。不得替换或清空已有记录。"},{"path":"/return","label":"登记归还","responsibility":"从同一份 records 中读出 returnedAt 为空的在借记录作为可归还列表，支持按书名或借阅人搜索过滤；每条显示记录编号、书名、借阅人、借出日、应还日。选中一条后填写归还日期（默认今天，必填，不得早于借出日）与可选备注，提交时按记录编号原地更新该条记录的 returnedAt（并写入备注），不新增、不删除、不改动其他记录。提交后显示归还确认（书名、借阅人、借出日至归还日、实际借出天数）、剩余在借条数，并提供“继续归还下一本”“查看在借清单”。无在借记录时显示空态说明并给出“去登记借出”入口，不报错。"},{"path":"/onloan","label":"在借清单","responsibility":"只读展示 records 中 returnedAt 为空的记录，默认按应还日期升序（最早到期优先），每行显示记录编号、书名、借阅人、借出日、应还日与已借天数；应还日期早于今天的行以逾期样式高亮并标注“逾期 N 天”。提供按书名或借阅人的搜索框与“仅看逾期”开关，顶部显示在借总数与逾期数。每行提供“归还这本”入口跳转到归还页并预选该记录编号；页面底部提供“登记借出”入口。只读，不修改记录。"},{"path":"/records","label":"全部记录","responsibility":"只读展示完整借阅历史（含在借与已归还），默认按借出日期倒序，次级按记录编号倒序。顶部统计总数、在借数、已归还数、逾期数；提供状态筛选（全部/在借/已归还/逾期）、书名或借阅人或记录编号搜索、以及借出日期区间筛选。每行显示记录编号、书名、借阅人、借出日、应还日、归还日或“在借”标记。历史可追溯但不可删除或改写，页面明确说明归还请到归还页操作。"}]}};const clone=value=>JSON.parse(JSON.stringify(value));const isRecord=function runtimeIsRecord(value) { return !!value && typeof value === 'object' && !Array.isArray(value); };const matchesType=function runtimeMatchesType(type, value) { return type === 'object' ? !!value && typeof value === 'object' && !Array.isArray(value) : type === 'array' ? Array.isArray(value) : type === 'integer' ? Number.isInteger(value) : type === 'number' ? typeof value === 'number' && Number.isFinite(value) : type === 'null' ? value === null : typeof value === type; };const validateJsonValue=function validateJsonValue(schema, value, path = '$') {
+    const errors = [];
+    if (Array.isArray(schema.enum) && !schema.enum.some(option => JSON.stringify(option) === JSON.stringify(value)))
+        errors.push(`${path} is outside enum`);
+    if ('const' in schema && JSON.stringify(schema.const) !== JSON.stringify(value))
+        errors.push(`${path} does not match const`);
+    const types = schema.type === undefined ? [] : Array.isArray(schema.type) ? schema.type : [schema.type];
+    if (types.length && !types.some(type => matchesType(type, value))) {
+        errors.push(`${path} must have type ${types.join('|')}`);
+        return errors;
+    }
+    if (typeof value === 'string') {
+        if (schema.minLength !== undefined && value.length < schema.minLength)
+            errors.push(`${path} is too short`);
+        if (schema.maxLength !== undefined && value.length > schema.maxLength)
+            errors.push(`${path} is too long`);
+        if (schema.pattern) {
+            try {
+                if (!new RegExp(schema.pattern).test(value))
+                    errors.push(`${path} does not match pattern`);
+            }
+            catch {
+                errors.push(`${path} has an invalid pattern`);
+            }
+        }
+    }
+    if (typeof value === 'number') {
+        if (schema.minimum !== undefined && value < schema.minimum)
+            errors.push(`${path} is below minimum`);
+        if (schema.maximum !== undefined && value > schema.maximum)
+            errors.push(`${path} exceeds maximum`);
+    }
+    if (Array.isArray(value)) {
+        if (schema.minItems !== undefined && value.length < schema.minItems)
+            errors.push(`${path} has too few items`);
+        if (schema.maxItems !== undefined && value.length > schema.maxItems)
+            errors.push(`${path} has too many items`);
+        if (schema.items)
+            value.forEach((item, index) => errors.push(...validateJsonValue(schema.items, item, `${path}[${index}]`)));
+    }
+    if (isRecord(value)) {
+        const keys = Object.keys(value);
+        if (schema.minProperties !== undefined && keys.length < schema.minProperties)
+            errors.push(`${path} has too few properties`);
+        if (schema.maxProperties !== undefined && keys.length > schema.maxProperties)
+            errors.push(`${path} has too many properties`);
+        for (const required of schema.required ?? [])
+            if (!(required in value))
+                errors.push(`${path} is missing ${required}`);
+        for (const [key, item] of Object.entries(value)) {
+            const child = schema.properties?.[key];
+            if (child)
+                errors.push(...validateJsonValue(child, item, `${path}.${key}`));
+            else if (schema.additionalProperties === false)
+                errors.push(`${path} has undeclared property ${key}`);
+            else if (schema.additionalProperties && typeof schema.additionalProperties === 'object')
+                errors.push(...validateJsonValue(schema.additionalProperties, item, `${path}.${key}`));
+        }
+    }
+    return errors;
+};const validate=(schema,value)=>validateJsonValue(schema,value,'$');let operationTail=Promise.resolve(),lastWrite=Promise.resolve();const enqueue=operation=>{const result=operationTail.then(operation,operation);operationTail=result.then(()=>undefined,()=>undefined);return result};let resolveReady,rejectReady;const ready=new Promise((resolve,reject)=>{resolveReady=resolve;rejectReady=reject});async function initialize(){try{let current=await window.vibeOS.state.read();if(current.revision===0){try{current=await window.vibeOS.state.write({version:1,value:clone(config.spec.state.initial)},current.revision)}catch(error){if(!String(error&&error.message||error).includes('changed'))throw error;current=await window.vibeOS.state.read()}}if(!current.state||current.state.version!==1||!('value'in current.state))throw Error('Saved workspace state has an unsupported version.');const errors=validate(config.spec.state.schema,current.state.value);if(errors.length)throw Error('Saved workspace state does not match this app spec: '+errors.join('; '));resolveReady(api)}catch(error){rejectReady(error)}}window.addEventListener('vibeos:ready',initialize,{once:true});const api={appId:config.appId,route:config.route,spec:config.spec,ready,get:()=>{const priorWrite=lastWrite;return enqueue(async()=>{await ready;try{await priorWrite}catch(error){if(lastWrite===priorWrite)lastWrite=Promise.resolve();throw error}const latest=await window.vibeOS.state.read();const errors=validate(config.spec.state.schema,latest.state.value);if(errors.length)throw Error('Saved workspace state does not match this app spec.');return clone(latest.state.value)})},update:change=>{const result=enqueue(async()=>{await ready;if(typeof change!=='function')throw Error('Update must be a synchronous state mutator.');for(let attempt=0;attempt<5;attempt++){const latest=await window.vibeOS.state.read();const next=clone(latest.state);change(next.value);const errors=validate(config.spec.state.schema,next.value);if(errors.length)throw Error('State update rejected: '+errors.join('; '));try{await window.vibeOS.state.write(next,latest.revision);return clone(next.value)}catch(error){if(!String(error&&error.message||error).includes('changed'))throw error}}throw Error('Workspace changed repeatedly. Retry the update.')});lastWrite=result;return result},subscribe:listener=>window.vibeOS.state.subscribe(next=>{if(!next.state||next.state.version!==1)return;const errors=validate(config.spec.state.schema,next.state.value);if(errors.length)return;listener(clone(next.state.value))})};window.vibeApp=Object.freeze(api)})();</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>全部记录 · 邻里借阅</title>
+<style>
+:root{--bg:#f7f3ea;--panel:#fffdf8;--panel2:#f2ecdf;--border:#e0d6c4;--text:#3a2c22;--muted:#7a6a58;--brick:#a33b2a;--brick-soft:#f6e2dc;--green:#2f6b52;--green-soft:#e2efe8;--radius:10px;--shadow:0 1px 2px rgba(58,44,34,.06);--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+html[data-theme="dark"]{--bg:#171a20;--panel:#1f232b;--panel2:#262b34;--border:#353b47;--text:#eef1f6;--muted:#a7aebe;--brick:#e0785f;--brick-soft:#3a2620;--green:#69b492;--green-soft:#1e3129;--shadow:none}
+html[data-theme="desert"]{--bg:#efe3d2;--panel:#fbf4e8;--panel2:#f0e2cd;--border:#d9c6a8;--text:#4a3320;--muted:#8a6c48;--brick:#a8481f;--brick-soft:#f4ddc9;--green:#54713f;--green-soft:#e7eddc;--shadow:0 1px 2px rgba(74,51,32,.08)}
+@media (prefers-color-scheme:dark){html[data-theme="auto"]{--bg:#171a20;--panel:#1f232b;--panel2:#262b34;--border:#353b47;--text:#eef1f6;--muted:#a7aebe;--brick:#e0785f;--brick-soft:#3a2620;--green:#69b492;--green-soft:#1e3129;--shadow:none}}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:var(--bg);color:var(--text);font:15px/1.55 system-ui,"PingFang SC","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased}
+.shell{max-width:1040px;margin:0 auto;padding:20px 16px 24px;display:flex;flex-direction:column;gap:14px;min-height:100vh}
+.topbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.back{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border:1px solid var(--border);border-radius:999px;background:var(--panel);color:var(--muted);cursor:pointer;font:inherit;font-size:13px}
+.back:hover{color:var(--text);border-color:var(--brick)}
+.eyebrow{font-size:11px;letter-spacing:.16em;font-weight:700;color:var(--brick)}
+h1{margin:2px 0 0;font-size:clamp(22px,3.6vw,30px)}
+.lede{margin:0;color:var(--muted);font-size:13.5px;max-width:70ch}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+.stat{background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);padding:11px 14px;box-shadow:var(--shadow)}
+.stat b{display:block;font-size:25px;line-height:1.25;font-variant-numeric:tabular-nums}
+.stat span{font-size:12px;color:var(--muted)}
+.stat.alert b{color:var(--brick)}
+.stat.done b{color:var(--green)}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);padding:11px 12px;box-shadow:var(--shadow)}
+.field{display:flex;flex-direction:column;gap:4px;min-width:170px;flex:1 1 200px}
+.field label{font-size:12px;color:var(--muted)}
+input[type=search],input[type=date]{padding:8px 10px;border:1px solid var(--border);border-radius:8px;background:var(--panel2);color:var(--text);font:inherit;font-family:var(--mono);width:100%}
+input:focus{outline:2px solid var(--brick);outline-offset:1px}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{padding:8px 12px;border:1px solid var(--border);border-radius:999px;background:var(--panel2);color:var(--muted);font:inherit;font-size:13px;cursor:pointer;white-space:nowrap}
+.seg button:hover{border-color:var(--brick);color:var(--text)}
+.seg button[aria-pressed="true"]{background:var(--brick);border-color:var(--brick);color:#fff;font-weight:700}
+html[data-theme="dark"] .seg button[aria-pressed="true"]{color:#20130f}
+.ghost{padding:8px 12px;border:1px solid var(--border);border-radius:8px;background:transparent;color:var(--text);font:inherit;font-size:13px;cursor:pointer}
+.ghost:hover{border-color:var(--brick);color:var(--brick)}
+.range{display:flex;gap:8px;flex:1 1 300px;min-width:250px}
+.list{display:flex;flex-direction:column;gap:9px;overflow:auto;min-height:120px;flex:1 1 auto;padding-right:2px}
+.row{background:var(--panel);border:1px solid var(--border);border-left:3px solid var(--green);border-radius:var(--radius);padding:11px 14px;box-shadow:var(--shadow)}
+.row.open{border-left-color:var(--brick)}
+.title{font-weight:700;font-size:15px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.id{font-size:11.5px;font-weight:700;letter-spacing:.06em;color:var(--muted);border:1px solid var(--border);border-radius:6px;padding:1px 6px;background:var(--panel2);font-family:var(--mono)}
+.tag{font-size:11.5px;font-weight:700;border-radius:999px;padding:2px 8px;border:1px solid transparent;white-space:nowrap}
+.tag.lent{color:var(--brick);background:var(--brick-soft);border-color:var(--brick)}
+.tag.late{color:#fff;background:var(--brick);border-color:var(--brick)}
+html[data-theme="dark"] .tag.late{color:#20130f}
+.tag.done{color:var(--green);background:var(--green-soft);border-color:var(--green)}
+.meta{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12.5px;color:var(--muted);margin-top:6px;font-family:var(--mono)}
+.meta b{font-weight:600;color:var(--text)}
+.note{margin:6px 0 0;font-size:12.5px;color:var(--muted);border-top:1px dashed var(--border);padding-top:6px}
+.empty{background:var(--panel);border:1px dashed var(--border);border-radius:var(--radius);padding:26px 18px;text-align:center;color:var(--muted)}
+.empty h2{margin:0 0 6px;font-size:16px;color:var(--text)}
+.foot{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;border-top:1px solid var(--border);padding-top:12px;color:var(--muted);font-size:12.5px}
+.link{background:none;border:none;padding:0;font:inherit;font-size:13px;font-weight:700;color:var(--brick);cursor:pointer;text-decoration:underline}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media (max-width:560px){.range{flex-wrap:wrap}}
+</style>
+<script data-vibeos-host-drafts="v1">(()=>{const cfg={"appId":"app-neighbor-library","route":"/records"};const denied=/password|secret|private|token|payment|card|cvv|ssn|social.?security|file|upload|billing|credit|email|phone|address|birth|dob|account|identity/i;const norm=value=>String(value||'').normalize('NFKC').replace(/\s+/g,' ').trim();const fieldId=el=>norm(el.id||el.name||el.getAttribute('aria-label')||Array.from(el.labels||[]).map(label=>label.textContent||'').join(' ')||el.getAttribute('placeholder'));const safe=(el,id)=>{if(!el||!el.matches||!el.matches('input,textarea,select'))return false;const type=String(el.type||'').toLowerCase();if(['password','hidden','file','image','button','submit','reset','checkbox','radio'].includes(type))return false;if(String(el.autocomplete||'').toLowerCase()==='off')return false;const hints=[el.id,el.name,el.getAttribute('aria-label'),el.getAttribute('placeholder'),el.autocomplete].join(' ');const labels=Array.from(el.labels||[]).map(label=>label.textContent||'').join(' ');return !!id&&id.length<=128&&!denied.test(hints+' '+labels)&&String(el.value||'').length<=4000};const fields=form=>Array.from(form.querySelectorAll('input,textarea,select')).map(el=>({el,id:fieldId(el),value:el.value})).filter(x=>safe(x.el,x.id)).slice(0,64);const encoded=(value)=>Array.from({length:value.length},(_,index)=>value.charCodeAt(index).toString(16).padStart(4,'0')).join('');const context=form=>String(form.getAttribute('data-vibeos-draft-context')||form.getAttribute('data-record-id')||'new').slice(0,128);const hash=value=>{let a=2166136261,b=2246822519;for(let i=0;i<value.length;i++){const c=value.charCodeAt(i);a=Math.imul(a^c,16777619);b=Math.imul(b+c,3266489917)}return (a>>>0).toString(16).padStart(8,'0')+(b>>>0).toString(16).padStart(8,'0')};const formId=form=>{const direct=norm(form.id||form.getAttribute('name'));if(direct)return direct.slice(0,128);const shape=fields(form).map(x=>x.id).join('|');if(!shape)return '';const label=norm(form.getAttribute('aria-label')||form.getAttribute('title'));const index=Array.from(document.querySelectorAll('form')).indexOf(form);return 'anonymous-'+hash(cfg.route+'|'+label+'|'+shape+'|'+index)};const manualOnly=form=>String(form.autocomplete||'').toLowerCase()==='off';const key=form=>'draft-v1-'+hash(cfg.route)+'-'+hash(formId(form))+'-'+hash(context(form));const install=()=>{const forms=Array.from(document.querySelectorAll('form')).filter(f=>!f.__vibeDraftInstalled&&formId(f)&&!denied.test(String(f.id||f.getAttribute('name')||f.getAttribute('aria-label')||'')));for(const form of forms){const initial=fields(form);if(!initial.length)continue;form.__vibeDraftInstalled=true;(window.__vibeDraftForms||(window.__vibeDraftForms=[])).push(form);let generation=0,loaded=null,loadedKey=null,baseline=0,blockedRestore=false,queued=false,timer,resolvePending,pendingWrite=Promise.resolve();const status=document.createElement('section');status.setAttribute('data-vibeos-draft-ui','');status.setAttribute('aria-live','polite');status.style.cssText='display:none;margin:12px 0;padding:12px;border:1px solid #8b98a8;border-radius:8px;background:#f4f7fa;color:#18212b;font:14px system-ui';const message=document.createElement('span');const restore=document.createElement('button');restore.type='button';restore.textContent='Restore saved draft';const discard=document.createElement('button');discard.type='button';discard.textContent='Discard saved draft';restore.style.margin='8px';discard.style.margin='8px';status.append(message,restore,discard);form.prepend(status);const save=document.createElement('button');save.type='button';save.textContent='Save draft';save.style.margin='8px';if(manualOnly(form))form.append(save);const read=async targetKey=>{try{return await window.vibeOS.storage.read(targetKey)}catch{return null}};const write=async(targetKey,snapshot)=>{const values=Object.create(null);for(const x of snapshot)values[x.id]=x.value;try{await window.vibeOS.storage.write(targetKey,{version:1,route:cfg.route,form:formId(form),values,at:Date.now()});return true}catch{return false}};const cancelQueued=()=>{if(timer){clearTimeout(timer);timer=undefined;queued=false;const finish=resolvePending;resolvePending=undefined;finish?.()}};const clear=async targetKey=>{cancelQueued();await pendingWrite;try{await window.vibeOS.storage.write(targetKey,null)}catch{}};const changed=()=>{generation++;if(manualOnly(form))return;const targetKey=key(form);const snapshot=fields(form).map(x=>({id:x.id,value:x.value}));cancelQueued();queued=true;pendingWrite=new Promise(resolve=>{resolvePending=resolve;timer=setTimeout(()=>{timer=undefined;queued=false;const finish=resolvePending;resolvePending=undefined;void write(targetKey,snapshot).finally(()=>finish?.())},120)})};form.addEventListener('input',changed,true);form.addEventListener('change',changed,true);form.addEventListener('reset',()=>{generation++;loaded=null;status.style.display='none';void clear(key(form))},true);form.addEventListener('submit',()=>{form.__vibeDraftSubmitGeneration=generation;form.__vibeDraftSubmitKey=key(form)},true);restore.addEventListener('click',()=>{if(!loaded)return;if(blockedRestore||loadedKey!==key(form)||generation!==baseline){message.textContent='The form has changed since this draft was offered. Keep the newer edits or reload this page to review the saved draft.';restore.disabled=true;return}for(const x of fields(form)){if(Object.prototype.hasOwnProperty.call(loaded.values,x.id))x.el.value=String(loaded.values[x.id])}generation++;message.textContent='Draft restored. Review it before submitting.';restore.disabled=true});discard.addEventListener('click',()=>{const targetKey=loadedKey||key(form);loaded=null;loadedKey=null;status.style.display='none';void clear(targetKey)});save.addEventListener('click',()=>{const targetKey=key(form);const snapshot=fields(form).map(x=>({id:x.id,value:x.value}));void write(targetKey,snapshot).then(ok=>{message.textContent=ok?'Draft saved. It will remain available until you submit or discard it.':'Draft could not be saved. Try again.';restore.disabled=true;status.style.display='block';if(ok){loaded={version:1,route:cfg.route,form:formId(form),values:Object.fromEntries(snapshot.map(x=>[x.id,x.value]))};loadedKey=targetKey;baseline=generation;blockedRestore=false}})});const requestKey=key(form);void read(requestKey).then(value=>{if(key(form)!==requestKey||!value||value.version!==1||value.route!==cfg.route||value.form!==formId(form)||!value.values||typeof value.values!=='object')return;loaded=value;loadedKey=requestKey;baseline=generation;blockedRestore=generation!==0;message.textContent=blockedRestore?'A saved draft exists, but this form changed while it was being checked. Keep these newer edits or reload to review the saved draft.':'A saved draft is available for this form.';restore.disabled=blockedRestore;status.style.display='block'});form.__vibeDraftClear=targetKey=>{loaded=null;loadedKey=null;status.style.display='none';return clear(targetKey)};form.__vibeDraftGeneration=()=>generation}};const original=window.vibeApp;const start=()=>{const begin=()=>{install();if(window.MutationObserver&&document.documentElement)new window.MutationObserver(install).observe(document.documentElement,{childList:true,subtree:true})};if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',begin,{once:true});else begin()};if(original&&typeof original.update==='function'){const wrapped={appId:original.appId,route:original.route,spec:original.spec,ready:original.ready,get:(...args)=>original.get(...args),subscribe:(...args)=>original.subscribe(...args),update:async change=>{const before=Array.from(window.__vibeDraftForms||[]).filter(f=>f.__vibeDraftSubmitGeneration!==undefined).map(f=>({f,g:f.__vibeDraftSubmitGeneration,k:f.__vibeDraftSubmitKey}));try{const result=await original.update(change);for(const {f,g,k} of before)if(f.__vibeDraftGeneration&&f.__vibeDraftGeneration()===g&&key(f)===k)void f.__vibeDraftClear(k);return result}catch(error){throw error}}};try{Object.defineProperty(window,'vibeApp',{value:Object.freeze(wrapped),configurable:true,writable:true})}catch{try{window.vibeApp=Object.freeze(wrapped)}catch{}}}if(original&&original.ready&&typeof original.ready.then==='function')Promise.resolve(original.ready).then(start,()=>{});else start();
+})();</script></head>
+<body>
+<main class="shell">
+  <div class="topbar">
+    <div>
+      <div class="eyebrow">邻里借阅 · 只读视图</div>
+      <h1>全部记录</h1>
+    </div>
+    <button class="back" type="button" id="back">← 返回工作台</button>
+  </div>
+  <p class="lede">完整借阅历史，含在借与已归还，默认按借出日期倒序（同日按记录编号倒序）。历史只可追溯，不可删除或改写；归还请到“登记归还”页操作。</p>
+
+  <section class="stats" aria-label="记录统计">
+    <div class="stat"><b id="sTotal">0</b><span>记录总数</span></div>
+    <div class="stat alert"><b id="sOpen">0</b><span>在借</span></div>
+    <div class="stat done"><b id="sDone">0</b><span>已归还</span></div>
+    <div class="stat alert"><b id="sLate">0</b><span>逾期</span></div>
+  </section>
+
+  <section class="bar" aria-label="筛选记录">
+    <div class="field" style="flex:2 1 260px">
+      <label for="q">按书名、借阅人或记录编号搜索</label>
+      <input type="search" id="q" placeholder="例如：三体 / 王芳 / r-002" autocomplete="off">
+    </div>
+    <div class="field" style="flex:2 1 300px">
+      <label id="segLabel">状态筛选</label>
+      <div class="seg" role="group" aria-labelledby="segLabel">
+        <button type="button" data-status="all" aria-pressed="true">全部</button>
+        <button type="button" data-status="open" aria-pressed="false">在借</button>
+        <button type="button" data-status="done" aria-pressed="false">已归还</button>
+        <button type="button" data-status="late" aria-pressed="false">逾期</button>
+      </div>
+    </div>
+    <div class="field" style="flex:2 1 320px">
+      <label>借出日期区间</label>
+      <div class="range">
+        <input type="date" id="from" aria-label="借出日期起">
+        <input type="date" id="to" aria-label="借出日期止">
+      </div>
+    </div>
+    <button class="ghost" type="button" id="reset">清除筛选</button>
+  </section>
+
+  <div class="list" id="list" aria-live="polite"></div>
+  <p class="sr" id="status" aria-live="polite"></p>
+
+  <div class="foot">
+    <span>数据来自本应用共用的借阅记录，其他页面的改动会实时反映到这里。</span>
+    <span><button class="link" type="button" id="goReturn">去登记归还 →</button></span>
+  </div>
+</main>
+<script>
+(function(){
+  var $=function(id){return document.getElementById(id)};
+  var list=$('list'),q=$('q'),from=$('from'),to=$('to'),status='all';
+  var records=[];
+
+  function pad(n){return (n<10?'0':'')+n}
+  function today(){var d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())}
+  function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+  function isOpen(r){return !r.returnedAt}
+  function isLate(r){return !r.returnedAt&&!!r.dueAt&&r.dueAt<today()}
+
+  function sortRows(rows){
+    rows.sort(function(a,b){
+      var d=String(b.lentAt||'').localeCompare(String(a.lentAt||''));
+      if(d)return d;
+      return String(b.id||'').localeCompare(String(a.id||''));
+    });
+    return rows;
+  }
+
+  function render(){
+    var t=today();
+    var all=Array.isArray(records)?records:[];
+    var open=all.filter(isOpen),done=all.filter(function(r){return !isOpen(r)});
+    var late=all.filter(isLate);
+    $('sTotal').textContent=all.length;
+    $('sOpen').textContent=open.length;
+    $('sDone').textContent=done.length;
+    $('sLate').textContent=late.length;
+
+    var kw=q.value.trim().toLowerCase();
+    var f=from.value,g=to.value;
+    var rows=all.filter(function(r){
+      if(status==='open'&&!isOpen(r))return false;
+      if(status==='done'&&isOpen(r))return false;
+      if(status==='late'&&!isLate(r))return false;
+      if(kw){
+        var hay=((r.title||'')+' '+(r.borrower||'')+' '+(r.id||'')).toLowerCase();
+        if(hay.indexOf(kw)<0)return false;
+      }
+      if(f&&(!r.lentAt||r.lentAt<f))return false;
+      if(g&&(!r.lentAt||r.lentAt>g))return false;
+      return true;
+    });
+    sortRows(rows);
+
+    if(!rows.length){
+      list.innerHTML=all.length===0
+        ?'<div class="empty"><h2>还没有借阅记录</h2><p>先在“登记借出”页写一条借阅，这里就会显示完整历史。</p><p><button class="link" type="button" data-act="/lend">去登记借出 →</button></p></div>'
+        :'<div class="empty"><h2>没有符合条件的记录</h2><p>试着清空搜索词、放宽借出日期区间，或把状态筛选改回“全部”。</p></div>';
+    }else{
+      list.innerHTML=rows.map(function(r){
+        var tag;
+        if(isLate(r)){tag='<span class="tag late">逾期</span>'}
+        else if(isOpen(r)){tag='<span class="tag lent">在借</span>'}
+        else{tag='<span class="tag done">已归还</span>'}
+        return '<article class="row'+(isOpen(r)?' open':'')+'">'
+          +'<div class="title"><span class="id">'+esc(r.id)+'</span><span>'+esc(r.title)+'</span>'+tag+'</div>'
+          +'<div class="meta"><span>借阅人 <b>'+esc(r.borrower)+'</b></span><span>借出 <b>'+esc(r.lentAt)+'</b></span><span>应还 <b>'+esc(r.dueAt)+'</b></span>'
+          +(isOpen(r)?'<span>归还 <b>在借</b></span>':'<span>归还 <b>'+esc(r.returnedAt||'')+'</b></span>')+'</div>'
+          +(r.note?'<p class="note">备注：'+esc(r.note)+'</p>':'')
+          +'</article>';
+      }).join('');
+    }
+    var b=list.querySelector('[data-act="/lend"]');
+    if(b)b.addEventListener('click',function(){nav('/lend')});
+    $('status').textContent='显示 '+rows.length+' 条记录，共 '+all.length+' 条（在借 '+open.length+'，已归还 '+done.length+'，逾期 '+late.length+'）。';
+  }
+
+  function nav(route){
+    try{window.vibeOS.navigate(route,'destination')}
+    catch(e){try{window.vibeOS.navigate('/','destination')}catch(_){}}
+  }
+
+  function adopt(state){
+    if(state&&Array.isArray(state.records))records=state.records;
+    render();
+  }
+
+  function refresh(){
+    window.vibeApp.get().then(adopt).catch(function(){});
+  }
+
+  q.addEventListener('input',render);
+  from.addEventListener('change',render);
+  to.addEventListener('change',render);
+  Array.prototype.forEach.call(document.querySelectorAll('.seg button'),function(btn){
+    btn.addEventListener('click',function(){
+      status=btn.getAttribute('data-status');
+      Array.prototype.forEach.call(document.querySelectorAll('.seg button'),function(b){
+        b.setAttribute('aria-pressed',String(b===btn));
+      });
+      render();
+    });
+  });
+  $('reset').addEventListener('click',function(){
+    q.value='';from.value='';to.value='';status='all';
+    Array.prototype.forEach.call(document.querySelectorAll('.seg button'),function(b){
+      b.setAttribute('aria-pressed',String(b.getAttribute('data-status')==='all'));
+    });
+    render();
+  });
+  $('goReturn').addEventListener('click',function(){nav('/return')});
+  $('back').addEventListener('click',function(){nav('/')});
+  window.addEventListener('focus',function(){try{refresh()}catch(e){}});
+  document.addEventListener('visibilitychange',function(){if(!document.hidden){try{refresh()}catch(e){}}});
+
+  function fail(err){
+    list.innerHTML='<div class="empty"><h2>暂时无法读取借阅记录</h2><p>'+(err&&err.message?esc(err.message):'读取共享数据失败，请返回工作台后重试。')+'</p></div>';
+    $('status').textContent='读取共享借阅数据失败。';
+  }
+
+  var ready=window.vibeApp&&window.vibeApp.ready?window.vibeApp.ready:Promise.resolve();
+  ready.then(function(){
+    return window.vibeApp.get();
+  }).then(function(state){
+    adopt(state||{});
+    try{
+      if(window.vibeApp&&typeof window.vibeApp.subscribe==='function'){
+        window.vibeApp.subscribe(function(next){adopt(next||{})});
+      }
+    }catch(e){}
+  }).catch(fail);
+})();
+</script>
+</body>
+</html>

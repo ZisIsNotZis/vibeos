@@ -1,0 +1,10 @@
+{
+  "id": "app-neighbor-library-route-31de942e98cecc4bf241",
+  "title": "在借清单",
+  "kind": "surface",
+  "status": "available",
+  "parentId": "app-neighbor-library",
+  "route": "/onloan",
+  "children": [],
+  "entry": "index.html"
+}

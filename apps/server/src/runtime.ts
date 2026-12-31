@@ -73,8 +73,8 @@ export class OperatingSystemRuntime {
         case 'answer_agent_question': await this.answerQuestion(intent.questionId, intent.answer); break;
         case 'assistant_request': await this.assistant(operation.id, intent); break;
         case 'bridge_request': await this.bridge(intent); break;
-        case 'open_app': { const window = this.openApp(intent.appId); await this.ensureSurface(intent.appId, '/', window.id, { source: intent }); break; }
-        case 'open_surface': { const window = this.openOrNavigateApp(intent.appId, intent.route); await this.ensureSurface(intent.appId, intent.route, window.id, { source: intent }); break; }
+        case 'open_app': { const window = this.openApp(intent.appId); await this.ensureSurface(intent.appId, '/', window.id, this.rootSurfaceInput(intent.appId, intent)); break; }
+        case 'open_surface': { const window = this.openOrNavigateApp(intent.appId, intent.route); await this.ensureSurface(intent.appId, intent.route, window.id, intent.route === '/' ? this.rootSurfaceInput(intent.appId, intent) : { source: intent }); break; }
         case 'navigate': { const route = this.route(intent.target); const window = this.openOrNavigateApp('browser', route); await this.ensureSurface('browser', route, window.id, { source: intent, address: intent.target }); break; }
         case 'install_app': await this.install(operation.id, intent.app); break;
         case 'uninstall_app': this.uninstall(intent.appId); break;
@@ -132,6 +132,14 @@ export class OperatingSystemRuntime {
     this.emit({ type: 'snapshot', snapshot: this.snapshot() });
   }
   private async ensureSurface(appId: string, route: string, windowId?: string, input?: unknown) { const key = `${appId}:${route}`; const current = this.state.surfaces.find(surface => surface.appId === appId && surface.route === route); if (current?.status === 'ready') { if (windowId) this.updateWindowRoute(windowId, route); this.trace(`surface:${appId}:${route}`, 'cache hit'); return; } const existing = this.inflight.get(key); if (existing) { if (windowId) this.updateWindowRoute(windowId, route); await existing; return; } const work = this.generateSurface(appId, route, windowId, input); this.inflight.set(key, work); try { await work; } finally { this.inflight.delete(key); } }
+  private rootSurfaceInput(appId: string, intent: RuntimeIntent) {
+    const source = { ...intent } as Record<string, unknown>;
+    if (typeof source.userRequest !== 'string' || !source.userRequest.trim()) {
+      const description = this.state.apps.find(app => app.id === appId)?.description;
+      if (typeof description === 'string' && description.trim()) source.userRequest = description.trim();
+    }
+    return { source };
+  }
   private async generateSurface(appId: string, route: string, windowId?: string, input?: unknown) {
     const current = this.state.surfaces.find(surface => surface.appId === appId && surface.route === route);
     if (current?.status === 'ready') return;
@@ -182,7 +190,7 @@ export class OperatingSystemRuntime {
     log('runtime', 'uninstalled app', { appId }); this.emit({ type: 'snapshot', snapshot: this.snapshot() });
   }
   private openApp(appId: string, route = '/') { const existing = this.state.windows.find(window => window.appId === appId); if (existing) { this.state.windows = this.state.windows.map(window => window.id === existing.id ? { ...window, focused: true, state: 'normal', route: route === '/' ? window.route : route } : { ...window, focused: false }); const restored = this.state.windows.find(window => window.id === existing.id)!; this.emit({ type: 'snapshot', snapshot: this.snapshot() }); return restored; } this.state.windows = this.state.windows.map(window => ({ ...window, focused: false })); const window: WindowModel = { id: `window-${++this.sequence}`, appId, title: this.state.apps.find(app => app.id === appId)?.name ?? appId, route, state: 'normal', focused: true, position: { x: 120 + (this.sequence % 4) * 28, y: 72 + (this.sequence % 4) * 24 }, size: { width: 760, height: 500 } }; this.state.windows.push(window); this.emit({ type: 'window', window }); return window; }
-  private openOrNavigateApp(appId: string, route: string) { const existing = this.state.windows.find(window => window.appId === appId); if (!existing) return this.openApp(appId, route); this.state.windows = this.state.windows.map(window => ({ ...window, focused: window.id === existing.id })); existing.route = route; this.emit({ type: 'snapshot', snapshot: this.snapshot() }); return existing; }
+  private openOrNavigateApp(appId: string, route: string) { const existing = this.state.windows.find(window => window.appId === appId); if (!existing) return this.openApp(appId, route); let navigated = existing; this.state.windows = this.state.windows.map(window => { const active = window.id === existing.id; if (active) navigated = { ...window, focused: true, route }; return active ? navigated : { ...window, focused: false }; }); this.emit({ type: 'snapshot', snapshot: this.snapshot() }); return navigated; }
   private updateWindowRoute(id: string, route: string) { const window = this.state.windows.find(item => item.id === id); if (window) { window.route = route; this.emit({ type: 'window', window }); } }
   private focus(id: string) {
     if (this.state.windows.find(window => window.id === id)?.focused) return;
@@ -204,6 +212,7 @@ export class OperatingSystemRuntime {
   private persist() { this.store?.save(this.state); }
   private route(target: string) {
     const raw = target.trim();
+    if (raw === '/') return '/';
     if (!raw) return '/home';
     // Preserve a search request as a stable local route. Query text is data,
     // not a filesystem path, so encode it into the route key rather than
@@ -212,7 +221,7 @@ export class OperatingSystemRuntime {
     const clean = normalized.replace(/\s+/g, '').replace(/[^\p{L}\p{N}.:/?=&_%+~#-]/gu, '').replace(/\/+$/, '');
     return `/${clean || 'home'}`;
   }
-  private generationContext(appId: string, route: string) { const index = loadWorld(worldRoot); const node = index.nodes.find(item => item.id === appId); let existingFiles: string[] = []; try { existingFiles = readdirSync(join(worldRoot, 'apps', appId), { recursive: true, encoding: 'utf8' }).slice(0, 80); } catch {} return { node, siblings: index.nodes.filter(item => item.parentId === appId).map(item => ({ id: item.id, title: item.title, route: item.route, kind: item.kind })), existingFiles, acceptance: [`exact route ${route} is loadable`, 'primary user action is usable', 'no prose-only substitute', 'reuse exact cached route when present'] }; }
+  private generationContext(appId: string, route: string) { const index = loadWorld(worldRoot); const node = index.nodes.find(item => item.id === appId); const appDescription = this.state.apps.find(item => item.id === appId)?.description; let existingFiles: string[] = []; try { existingFiles = readdirSync(join(worldRoot, 'apps', appId), { recursive: true, encoding: 'utf8' }).slice(0, 80); } catch {} return { node, appDescription, siblings: index.nodes.filter(item => item.parentId === appId).map(item => ({ id: item.id, title: item.title, route: item.route, kind: item.kind })), existingFiles, acceptance: [`exact route ${route} is loadable`, 'primary user action is usable', 'no prose-only substitute', 'reuse exact cached route when present'] }; }
   private readStorage(appId: string, key: string) { const path = this.storagePath(appId, key); let value: unknown = null; try { value = JSON.parse(readFileSync(path, 'utf8')); } catch {} this.trace(`storage:${appId}:${key}`, 'read'); return value; }
   private writeStorage(appId: string, key: string, value: unknown) { const path = this.storagePath(appId, key); mkdirSync(dirname(path), { recursive: true }); writeFileSync(path, JSON.stringify(value, null, 2) + '\n'); this.trace(`storage:${appId}:${key}`, 'written'); }
   private async bridge(intent: Extract<RuntimeIntent, { type: 'bridge_request' }>) {

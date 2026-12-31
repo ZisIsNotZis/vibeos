@@ -1,0 +1,10 @@
+{
+  "id": "app-neighbor-library-route-e7024ac054e48e1523d5",
+  "title": "全部记录",
+  "kind": "surface",
+  "status": "available",
+  "parentId": "app-neighbor-library",
+  "route": "/records",
+  "children": [],
+  "entry": "index.html"
+}

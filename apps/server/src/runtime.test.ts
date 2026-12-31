@@ -169,6 +169,24 @@ test('navigates within an app window instead of opening another window', async (
   assert.equal(runtime.snapshot().windows.length, 1);
   assert.equal(runtime.snapshot().windows[0]?.route, '/play');
 });
+test('keeps exact app routes through parent return, close and reopen while passing one root request only', async () => {
+  const appId = 'app-route-context-test';
+  const agent = new FakeAgent();
+  const store = new MemoryStore();
+  const runtime = new OperatingSystemRuntime(agent, { send() {} }, store);
+  await runtime.dispatch({ type: 'open_surface', appId, route: '/', userRequest: 'Create a notebook with a searchable archive and editable notes.' });
+  await runtime.dispatch({ type: 'open_surface', appId, route: '/archive' });
+  assert.equal(runtime.snapshot().windows.find(window => window.appId === appId)?.route, '/archive');
+  assert.equal((agent.tasks[0]?.input as any).original.source.userRequest, 'Create a notebook with a searchable archive and editable notes.');
+  assert.equal((agent.tasks[1]?.input as any).original.source.userRequest, undefined);
+  await runtime.dispatch({ type: 'navigate_browser', appId, url: '/' });
+  assert.equal(runtime.snapshot().windows.find(window => window.appId === appId)?.route, '/');
+  assert.equal(runtime.snapshot().surfaces.filter(surface => surface.appId === appId).length, 2);
+  const windowId = runtime.snapshot().windows.find(window => window.appId === appId)!.id;
+  await runtime.dispatch({ type: 'close_window', windowId });
+  await runtime.dispatch({ type: 'open_app', appId });
+  assert.equal(runtime.snapshot().windows.find(window => window.appId === appId)?.route, '/');
+});
 test('window geometry operations update the runtime model', async () => {
   const runtime = new OperatingSystemRuntime(new FakeAgent(), { send() {} });
   await runtime.dispatch({ type: 'open_app', appId: 'app-tetris' }); const id = runtime.snapshot().windows[0]!.id;
